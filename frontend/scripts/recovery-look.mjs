@@ -89,6 +89,7 @@ try {
     await enter(name);
     await D.open(`#/workspace/account/pomocnicy/${digits}`);
     await there('[data-recovery-person] form input[type="checkbox"]'); await D.settle(800);
+    await D.type('[data-recovery-person] form input[inputmode="numeric"]', digits); await D.type('[data-recovery-person] form input[type="password"]', people[name].password);
     await D.click('[data-recovery-person] form input[type="checkbox"]');
     if (i === 0) await shot('helper');
     await D.click('[data-recovery-person] form button[type="submit"]');

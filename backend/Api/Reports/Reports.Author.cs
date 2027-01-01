@@ -153,6 +153,7 @@ public static partial class Reports
             }
             if (body.Action == "block")
             {
+                await Auth.RecoveryBlockedAsync(connection, tx, named, ct);
                 foreach (var chunk in people.Chunk(500))
                 {
                     var names = string.Join(", ", chunk.Select((_, i) => $"@p{i}"));

@@ -57,6 +57,13 @@ try {
   assert.ok(!/useTrial/.test(await read('app/recovery/Watch.tsx')), 'the warning must not hang on a switch');
   assert.ok(/<RecoveryWatch who=\{who\} \/>/.test(await read('app/shell/WorkspaceFrame.tsx')));
   ok('the warning hangs on no switch');
+  const watch = await read('app/recovery/Watch.tsx');
+  assert.ok(watch.indexOf('if (request !== null && request.id !== stopped?.id) return') > 0 && watch.indexOf('if (request !== null') < watch.indexOf('if (stopped !== null)') && watch.indexOf('if (stopped !== null)') < watch.indexOf('if (back) return'));
+  for (const frame of ['Frame', 'LearnerShell', 'WorkspaceFrame']) assert.match(await read(`app/shell/${frame}.tsx`), /<RecoveryWatch who=/);
+  assert.match(await read('app/cogita/classes/classModel.ts'), /'pomocnicy'/);
+  ok('an open request is shown before everything else, in every frame of somebody signed in');
+  assert.match(await read('app/recovery/Helpers.tsx'), /useState\(digits\.slice\(0, DIGITS - 4\)\)/);
+  ok('after a QR code the last four digits are still typed by hand');
   for (const [lang, word] of [['en', /your helpers/i], ['de', /Helfer/], ['pl', /pomocni/]]) {
     const account = JSON.parse(await read(`locales/${lang}/account.json`)), seats = JSON.parse(await read(`locales/${lang}/seats.json`));
     for (const text of [account.security.point.lost, seats.noWay.you, seats.keep.nobody]) assert.match(text, word);

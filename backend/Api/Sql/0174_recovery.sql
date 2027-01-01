@@ -8,8 +8,9 @@
 
    recovery_helper   somebody the person asked to help. invited -> accepted -> part of the set -> ended. What the person calls them is sealed in the browser.
    recovery_set      the box, and how long one has to wait. One at a time per account; a new one ends the old one and empties it.
-   recovery_device   a new device that waits: twelve digits computed from its public key, and the hash of its secret.
-   recovery_request  a helper asked for somebody. objected_at ends it for good, finished_at uses it up.
+   recovery_device   a new device that waits: sixteen digits computed from its public key, and the hash of its secret.
+   recovery_request  a helper asked for somebody. objected_at ends it for good, finished_at uses it up. It also ends when nobody
+                     joins within seven days, when it is not used within thirty days after the wait, and when it is withdrawn.
    recovery_consent  one helper agreed, once: their part, sealed anew for the device.
    recovery_record   who asked, agreed, objected, finished. Nothing in it is ever changed or deleted; every line carries the hash of the one before.
 
@@ -73,7 +74,7 @@ GO
 IF OBJECT_ID('app.recovery_device', 'U') IS NULL
 CREATE TABLE app.recovery_device
 (
-    number        char(12)          NOT NULL,
+    number        char(16)          NOT NULL,
     public_key    varbinary(256)    NOT NULL,
     secret_sha256 varbinary(32)     NOT NULL,
     created_at    datetimeoffset(7) NOT NULL,
@@ -89,7 +90,7 @@ CREATE TABLE app.recovery_request
     account_id    uniqueidentifier  NOT NULL,
     set_id        uniqueidentifier  NOT NULL,
     by_helper_id  uniqueidentifier  NOT NULL,
-    device_number char(12)          NOT NULL,
+    device_number char(16)          NOT NULL,
     asked_at      datetimeoffset(7) NOT NULL,
     effective_at  datetimeoffset(7) NOT NULL,
     objected_at   datetimeoffset(7) NULL,
@@ -135,7 +136,7 @@ CREATE TABLE app.recovery_record
     previous_hash varbinary(32)    NOT NULL,
     entry_hash    varbinary(32)    NOT NULL,
     CONSTRAINT pk_recovery_record PRIMARY KEY (account_id, sequence),
-    CONSTRAINT ck_recovery_record_kind CHECK (kind IN (N'set', N'set-ended', N'asked', N'agreed', N'objected', N'finished', N'password'))
+    CONSTRAINT ck_recovery_record_kind CHECK (kind IN (N'set', N'set-ended', N'asked', N'agreed', N'objected', N'finished', N'password', N'withdrawn', N'expired', N'accepted', N'left', N'dropped', N'opened', N'blocked'))
 );
 GO
 /* Only adding. Whoever owns the database can still take the trigger away: that shows, because every browser remembers the last line it saw. */

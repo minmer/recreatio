@@ -7,8 +7,8 @@ import { PasswordInput } from '../ui/PasswordInput';
 import type { RecordLine } from './record';
 
 export const dayOf = (at: string | number): string => fmtDate(new Date(at), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-/** Twelve digits are read aloud in threes. */
-export const inThrees = (digits: string): string => digits.replace(/(\d{3})(?=\d)/g, '$1 ');
+/** Sixteen digits are read aloud in fours. */
+export const inFours = (digits: string): string => digits.replace(/(\d{4})(?=\d)/g, '$1 ');
 
 /** One thing at a time; what went wrong stands in words. */
 export function useDoing() {
@@ -39,17 +39,16 @@ export const goodPassword = (value: string, again: string): boolean => value.len
 
 export function Record({ lines, whole, nameOf }: { readonly lines: readonly RecordLine[]; readonly whole: boolean; readonly nameOf: (helperId: string) => string }) {
   const t = useT();
-  if (lines.length === 0) return null;
-  return (
+  const broken = whole ? null : <p className="wk-error" role="alert">{t('recovery.record.broken')}</p>;
+  if (lines.length === 0) return broken;
+  return <>{broken}
     <details className="wk-fold" data-recovery-record={lines.length}>
       <summary>{t('recovery.record.title')}</summary>
-      {!whole && <p className="wk-error" role="alert">{t('recovery.record.broken')}</p>}
       <ol className="wk-security-how">
         {[...lines].reverse().map((one) => <li key={one.sequence}>{dayOf(one.atMs)}: {t(`recovery.record.${one.kind}`, { name: one.byHelperId === null ? '' : nameOf(one.byHelperId) })}</li>)}
       </ol>
       <p>{t('recovery.record.stays')}</p>
-    </details>
-  );
+    </details></>;
 }
 
 export const Failed = ({ text }: { readonly text: string | null }): ReactNode => text === null ? null : <p className="wk-error" role="alert">{text}</p>;

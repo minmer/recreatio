@@ -27,6 +27,15 @@ public static partial class Auth
     private const int WaitAtLeast = 7;
     private const int WaitAtMost = 30;
     private const int InviteDays = 30;
+    /// <summary>A request nobody joins must not block the next one for ever, and neither must one whose device was lost.</summary>
+    private const int JoinDays = 7;
+    private const int UseDays = 30;
+    private const int AskAgainDays = 14;
+    /// <summary>Of <c>app.recovery_request r</c>: still open, by the clock of the database.</summary>
+    private static readonly string StillOpen = $"""
+        (r.ended_at IS NULL AND r.effective_at > DATEADD(day, -{UseDays}, SYSDATETIMEOFFSET())
+         AND (r.asked_at > DATEADD(day, -{JoinDays}, SYSDATETIMEOFFSET()) OR (SELECT COUNT(*) FROM app.recovery_consent k WHERE k.request_id = r.id AND k.for_device IS NOT NULL) >= {HelpersNeeded}))
+        """;
 
     private const string RecoveryNotHere = "To nie jest jeszcze dostępne.";
     private const string RecoveryGone = "Tego już nie ma albo nie dotyczy Twojego konta.";
@@ -52,10 +61,12 @@ public static partial class Auth
         app.MapPost("/recovery/request", AskAsync);
         app.MapPost("/recovery/request/{id:guid}/agree", AgreeRecoveryAsync);
         app.MapPost("/recovery/request/{id:guid}/object", ObjectRecoveryAsync);
+        app.MapPost("/recovery/request/{id:guid}/withdraw", WithdrawRecoveryAsync);
 
         app.MapPost("/recovery/device", NewDeviceAsync);
         app.MapPost("/recovery/device/state", DeviceStateAsync);
         app.MapPost("/recovery/device/finish", FinishAsync);
+        app.MapPost("/recovery/device/cancel", CancelDeviceAsync);
     }
 
     /* -- The migration, the lock, the record ------------------------------------------------------------------------------- */
@@ -113,7 +124,7 @@ public static partial class Auth
             "SELECT TOP 1 sequence, entry_hash FROM app.recovery_record WITH (UPDLOCK, HOLDLOCK) WHERE account_id = @id ORDER BY sequence DESC;", ("@id", accountId));
         var sequence = last.Count == 0 ? 1 : (int)last[0][0]! + 1;
         var previous = last.Count == 0 ? new byte[32] : (byte[])last[0][1]!;
-        var at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var at = ((DateTimeOffset)(await RowsAsync(connection, tx, ct, "SELECT SYSDATETIMEOFFSET();"))[0][0]!).ToUnixTimeMilliseconds();
         await RunAsync(connection, tx, ct, """
             INSERT INTO app.recovery_record (account_id, sequence, kind, by_helper_id, request_id, at_ms, previous_hash, entry_hash)
             VALUES (@id, @seq, @kind, @by, @req, @at, @prev, @hash);
@@ -125,6 +136,17 @@ public static partial class Auth
     internal static byte[] RecordHash(Guid accountId, int sequence, string kind, Guid? byHelper, Guid? request, long at, byte[] previous) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('|', "recreatio:recovery:1", Ids.ToText(accountId), sequence, kind,
             byHelper is { } b ? Ids.ToText(b) : "", request is { } r ? Ids.ToText(r) : "", at, Crypto.ToHex(previous))));
+
+    /// <summary>The operator blocks the account: whoever cannot object must not be waited out. Called in the transaction that blocks.</summary>
+    internal static async Task RecoveryBlockedAsync(SqlConnection connection, SqlTransaction tx, Guid accountId, CancellationToken ct)
+    {
+        if (!await RecoveryReadyAsync(connection, ct, tx)) return;
+        foreach (var row in await RowsAsync(connection, tx, ct, "SELECT id FROM app.recovery_request WHERE account_id = @a AND ended_at IS NULL;", ("@a", accountId)))
+        {
+            await EndRequestAsync(connection, tx, (Guid)row[0]!, ct);
+            await NoteAsync(connection, tx, accountId, "blocked", null, (Guid)row[0]!, ct);
+        }
+    }
 
     private static bool TryBytes(string? text, int least, int most, out byte[] bytes)
     {
@@ -180,11 +202,11 @@ public static partial class Auth
 
     private static async Task<object?> RequestOfAsync(SqlConnection connection, Guid accountId, CancellationToken ct)
     {
-        var row = (await RowsAsync(connection, null, ct, """
-            SELECT r.id, r.by_helper_id, r.asked_at, r.effective_at, r.device_number FROM app.recovery_request r WHERE r.account_id = @id AND r.ended_at IS NULL;
+        var row = (await RowsAsync(connection, null, ct, $"""
+            SELECT r.id, r.by_helper_id, r.asked_at, r.effective_at, r.device_number FROM app.recovery_request r WHERE r.account_id = @id AND {StillOpen};
             """, ("@id", accountId))).SingleOrDefault();
         if (row is null) return null;
-        var agreed = await RowsAsync(connection, null, ct, "SELECT helper_id FROM app.recovery_consent WHERE request_id = @r ORDER BY at;", ("@r", row[0]));
+        var agreed = await RowsAsync(connection, null, ct, "SELECT helper_id FROM app.recovery_consent WHERE request_id = @r AND for_device IS NOT NULL ORDER BY at;", ("@r", row[0]));
         return new { id = Id(row[0]), byHelperId = Id(row[1]), askedAt = row[2], effectiveAt = row[3], agreed = agreed.Select(a => Id(a[0])).ToArray(), needed = HelpersNeeded };
     }
 
@@ -262,9 +284,9 @@ public static partial class Auth
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await RecoveryReadyAsync(connection, ctx.RequestAborted)) { await ctx.Response.WriteAsJsonAsync(new { here = false, request = (object?)null, helping = 0 }); return; }
-        var helping = await RowsAsync(connection, null, ctx.RequestAborted, """
+        var helping = await RowsAsync(connection, null, ctx.RequestAborted, $"""
             SELECT COUNT(*) FROM app.recovery_request r JOIN app.recovery_helper h ON h.set_id = r.set_id AND h.ended_at IS NULL
-            WHERE h.helper_account_id = @id AND r.ended_at IS NULL;
+            WHERE h.helper_account_id = @id AND {StillOpen};
             """, ("@id", who.Value.AccountId));
         await ctx.Response.WriteAsJsonAsync(new { here = true, request = await RequestOfAsync(connection, who.Value.AccountId, ctx.RequestAborted), helping = helping[0][0] });
     }
@@ -306,10 +328,15 @@ public static partial class Auth
     {
         if (await EnterAsync(ctx, db) is not { } me) return;
         await using var connection = me.Connection;
-        var done = await RunAsync(connection, null, ctx.RequestAborted, """
+        var ct = ctx.RequestAborted;
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        if (!await LockAsync(connection, tx, me.AccountId, ct)) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        var done = await RunAsync(connection, tx, ct, """
             UPDATE app.recovery_helper SET ended_at = SYSDATETIMEOFFSET(), private_sealed = NULL WHERE id = @id AND account_id = @a AND ended_at IS NULL AND share_sealed IS NULL;
             """, ("@id", id), ("@a", me.AccountId));
         if (done == 0) { await Fail(ctx, StatusCodes.Status409Conflict, RecoveryGone); return; }
+        await NoteAsync(connection, tx, me.AccountId, "dropped", id, null, ct);
+        await tx.CommitAsync(ct);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });
     }
 
@@ -345,6 +372,10 @@ public static partial class Auth
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         if (!await LockAsync(connection, tx, me.AccountId, ct)) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
         if (!await PasswordIsAsync(connection, tx, me.AccountId, body.SignInKeyBase64Url, body.PasswordKeyBase64Url, ct)) { await Fail(ctx, StatusCodes.Status403Forbidden, WrongPassword); return; }
+
+        /* An account of the first way gives the service its key at every sign-in: whoever could ask for that needs no helpers. */
+        if ((await RowsAsync(connection, tx, ct, "SELECT id FROM app.account WHERE id = @id AND own_login_verifier IS NOT NULL;", ("@id", me.AccountId))).Count == 0)
+        { await Fail(ctx, StatusCodes.Status409Conflict, "Najpierw zmień swoje hasło: wtedy Twoje konto dostanie własne klucze."); return; }
 
         var accounts = new HashSet<Guid>();
         foreach (var part in parts)
@@ -422,6 +453,7 @@ public static partial class Auth
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         if (await InviteOfAsync(connection, tx, body.Token, ct) is not { } invite) { await Fail(ctx, StatusCodes.Status404NotFound, RecoveryGone); return; }
+        if (!await LockAsync(connection, tx, invite.Person, ct)) { await Fail(ctx, StatusCodes.Status404NotFound, RecoveryGone); return; }
         if (invite.Person == me.AccountId) { await Fail(ctx, StatusCodes.Status409Conflict, "Sobie samemu nie można pomagać."); return; }
         /* Whoever signs in the first way gives the service their key at every sign-in, and with it their part. */
         if ((await RowsAsync(connection, tx, ct, "SELECT id FROM app.account WHERE id = @id AND own_login_verifier IS NOT NULL;", ("@id", me.AccountId))).Count == 0) { await Fail(ctx, StatusCodes.Status409Conflict, "Najpierw zmień swoje hasło: wtedy Twoje konto dostanie własne klucze i będzie mogło pomagać."); return; }
@@ -434,6 +466,7 @@ public static partial class Auth
             if (done == 0) { await Fail(ctx, StatusCodes.Status404NotFound, RecoveryGone); return; }
         }
         catch (SqlException e) when (e.Number is 2601 or 2627) { await Fail(ctx, StatusCodes.Status409Conflict, "Twoje konto już pomaga tej osobie."); return; }
+        await NoteAsync(connection, tx, invite.Person, "accepted", invite.Id, null, ct);
         await tx.CommitAsync(ct);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });
     }
@@ -443,11 +476,24 @@ public static partial class Auth
     {
         if (await EnterAsync(ctx, db) is not { } me) return;
         await using var connection = me.Connection;
-        var done = await RunAsync(connection, null, ctx.RequestAborted, """
+        var ct = ctx.RequestAborted;
+        var person = (await RowsAsync(connection, null, ct, "SELECT account_id FROM app.recovery_helper WHERE id = @id AND helper_account_id = @me AND ended_at IS NULL;", ("@id", id), ("@me", me.AccountId))).SingleOrDefault();
+        if (person?[0] is not Guid account) { await Fail(ctx, StatusCodes.Status404NotFound, RecoveryGone); return; }
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        if (!await LockAsync(connection, tx, account, ct)) { await Fail(ctx, StatusCodes.Status409Conflict, RecoveryGone); return; }
+        var done = await RunAsync(connection, tx, ct, """
             UPDATE app.recovery_helper SET ended_at = SYSDATETIMEOFFSET(), share_sealed = NULL, card_sealed = NULL, private_sealed = NULL
             WHERE id = @id AND helper_account_id = @me AND ended_at IS NULL;
             """, ("@id", id), ("@me", me.AccountId));
         if (done == 0) { await Fail(ctx, StatusCodes.Status404NotFound, RecoveryGone); return; }
+        /* What this helper agreed to goes with them; a request nobody else agreed to is over. */
+        await RunAsync(connection, tx, ct, "UPDATE app.recovery_consent SET for_device = NULL WHERE helper_id = @id;", ("@id", id));
+        await RunAsync(connection, tx, ct, """
+            UPDATE r SET ended_at = SYSDATETIMEOFFSET() FROM app.recovery_request r
+            WHERE r.account_id = @a AND r.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM app.recovery_consent c WHERE c.request_id = r.id AND c.for_device IS NOT NULL);
+            """, ("@a", account));
+        await NoteAsync(connection, tx, account, "left", id, null, ct);
+        await tx.CommitAsync(ct);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });
     }
 }

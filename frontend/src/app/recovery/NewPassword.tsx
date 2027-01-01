@@ -5,13 +5,13 @@ import { useT } from '../core/i18n';
 import { changePassword, type Who } from '../core/session';
 import { Failed, goodPassword, NewPasswordFields, Password, useDoing } from './bits';
 
-export function NewPassword({ who }: { readonly who: Who }) {
+export function NewPassword({ who, open, onDone }: { readonly who: Who; readonly open?: boolean; readonly onDone?: () => void }) {
   const t = useT();
   const { busy, failed, run } = useDoing();
   const [old, setOld] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState(''), [done, setDone] = useState(false);
-  const go = async () => { if (await run(() => changePassword(who, old, next))) { setOld(''); setNext(''); setAgain(''); setDone(true); } };
+  const go = async () => { if (await run(() => changePassword(who, old, next))) { setOld(''); setNext(''); setAgain(''); setDone(true); onDone?.(); } };
   return (
-    <details className="wk-fold" data-new-password="">
+    <details className="wk-fold" data-new-password="" open={open}>
       <summary>{t('recovery.password.title')}</summary>
       <form onSubmit={(e) => { e.preventDefault(); if (!busy && old !== '' && goodPassword(next, again)) void go(); }}>
         <p>{t('recovery.password.says')}</p>

@@ -79,7 +79,7 @@ export function Account({ who, trail = [] }: { who: Who; trail?: readonly string
   if (trail[0] === 'widok' || trail[0] === 'powiadomienia') return <LookPage who={who} />;
   if (trail[0] === TOOLS) return <Suspense fallback={<Loading />}><MoreTools who={who} /></Suspense>;
   if (trail[0] === SECURITY) return <SecurityPage who={who} />;
-  if (trail[0] === HELPERS_PAGE) return <HelpersOf who={who} digits={/^\d{12}$/.test(trail[1] ?? '') ? trail[1] : ''} />;
+  if (trail[0] === HELPERS_PAGE) return <HelpersOf who={who} digits={/^\d{16}$/.test(trail[1] ?? '') ? trail[1] : ''} />;
   if (trail[0] === TRANSFER) return <TransferPage who={who} />;
   if (trail[0] === LANGUAGE) return <LanguagePage />;
   if (trail[0] === APPEARANCE) return <AppearancePage />;

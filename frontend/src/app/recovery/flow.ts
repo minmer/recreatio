@@ -3,7 +3,7 @@
  *
  *   master key ── sealed under a random R ──► the box (service)
  *   R ── any two parts give it back ──► each part sealed for ONE helper
- *   new device ── fresh pair of keys ──► twelve digits computed from its public key; a helper TYPES them, and their browser computes them again
+ *   new device ── fresh pair of keys ──► sixteen digits computed from its public key; a helper TYPES them, and their browser computes them again
  *   helper opens their part and seals it anew for that device; only the device ever holds the box and two parts
  */
 import { argon2idBytes, call, masterKeyFor, newPasswordFor, passwordProof, settleSession, WorkspaceError, type Who } from '../core/session';
@@ -18,6 +18,7 @@ import { combine, split } from './shamir';
 import type { RecordLine } from './record';
 
 export const HELPERS_AT_LEAST = 3;
+export const DIGITS = 16;
 export const WAIT = { least: 7, most: 30, first: 7 } as const;
 
 export interface OpenRequest { readonly id: string; readonly byHelperId: string; readonly askedAt: string; readonly effectiveAt: string; readonly agreed: readonly string[]; readonly needed: number }
@@ -46,7 +47,7 @@ const post = <T>(path: string, body: unknown): Promise<T> => call<T>(path, { met
 /* -- The names of sealed things ------------------------------------------------------------------------------------------- */
 
 const boxAad = (personId: string, setId: string): Aad => aad('recovery', 'box', `${personId}/${setId}`, Field.RecoveryBox, 1);
-/** A part is bound to the person, the set, the helper and the place: one can never stand for another. */
+/** A part is bound to the set and the helper by its name, and to the person by what the card vouches for (`cardMac`). */
 const partAad = (setId: string, helperId: string): Aad => aad('recovery', 'part', `${setId}/${helperId}`, Field.RecoveryPart, 1);
 const deviceAad = (number: string, helperId: string): Aad => aad('recovery', 'device', `${number}/${helperId}`, Field.RecoveryPart, 1);
 const cardAad = (setId: string, helperId: string): Aad => aad('recovery', 'card', `${setId}/${helperId}`, Field.RecoveryCard, 1);
@@ -67,11 +68,20 @@ const textOf = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 /** From the secret of the link: what the service may see of it, what seals the name, what vouches for the key of the helper. */
 async function linkKeys(secret: Uint8Array) {
-  const [token, names, vouch] = await Promise.all(['token', 'names', 'vouch'].map((what) => derive(secret, `recreatio:v1:recovery-link:${what}`, KEY_SIZE)));
-  return { token, names, vouch };
+  const [token, names, vouch, bond] = await Promise.all(['token', 'names', 'vouch', 'bond'].map((what) => derive(secret, `recreatio:v1:recovery-link:${what}`, KEY_SIZE)));
+  return { token, names, vouch, bond };
 }
 
 const vouchFor = (key: Uint8Array, helperId: string, publicKey: string): Promise<Uint8Array> => hmacSha256(key, utf8.encode(`recovery-helper|1|${helperId}|${publicKey}`));
+
+/**
+ * WHOM AM I HELPING? The service could show a helper the name of somebody else above this part. So at accepting the helper keeps, sealed for themselves
+ * together with their private key, the name that stood in the link and a key from its secret ("bond"); the card then carries a proof made with the bond over
+ * the person, the set, this helper and this very part. Without it the helper's browser shows no name and gives no part.
+ */
+interface Held { readonly key: string; readonly bond: string; readonly person: string }
+const cardMac = async (bond: Uint8Array, personId: string, setId: string, helperId: string, share: Uint8Array, card: Omit<Card, 'mac'>): Promise<Uint8Array> =>
+  hmacSha256(bond, utf8.encode(['recovery-card', 1, personId, setId, helperId, toBase64Url(await sha256Bytes(share)), JSON.stringify([card.person, Object.entries(card.helpers)])].join('|')));
 
 /** The secrets of the links stay with the label, sealed for the person alone: the browser needs them to check who really accepted. */
 interface Label { readonly name: string; readonly secret: string }
@@ -106,17 +116,18 @@ export async function showInvite(secret: string): Promise<{ readonly id: string;
 
 export async function acceptInvite(who: Who, secret: string): Promise<void> {
   const keys = await linkKeys(fromBase64Url(secret)), key = await ownKey(who);
-  const { id } = await post<{ id: string }>('/recovery/invite', { token: toBase64Url(keys.token) });
+  const { id, from } = await showInvite(secret);
   const pair = await newSeatPairs(), publicKey = toBase64Url(pair.wrapPublicKey);
+  const held: Held = { key: toBase64Url(pair.wrapPrivateKey), bond: toBase64Url(keys.bond), person: from };
   await post('/recovery/invite/accept', {
     token: toBase64Url(keys.token), publicKey, mac: toBase64Url(await vouchFor(keys.vouch, id, publicKey)),
-    privateSealed: toBase64Url(await seal(key, ownKeyAad(id), pair.wrapPrivateKey))
+    privateSealed: toBase64Url(await sealText(key, ownKeyAad(id), JSON.stringify(held)))
   });
 }
 
 /* -- The box and the parts ------------------------------------------------------------------------------------------------- */
 
-interface Card { readonly person: string; readonly helpers: Readonly<Record<string, string>> }
+interface Card { readonly person: string; readonly helpers: Readonly<Record<string, string>>; readonly mac: string }
 
 /** Makes everything anew: a new R, a new box, new parts. Whatever older helpers still hold opens nothing any more. */
 export async function chooseHelpers(who: Who, chosen: readonly Helper[], waitDays: number, me: string, password: string): Promise<void> {
@@ -127,13 +138,12 @@ export async function chooseHelpers(who: Who, chosen: readonly Helper[], waitDay
   try {
     const box = await seal(r, boxAad(who.accountId, setId), master);
     const parts = split(r, chosen.map((_, i) => i + 1));
-    const card: Card = { person: me, helpers: Object.fromEntries(chosen.map((one) => [one.row.id, one.name])) };
+    const card = { person: me, helpers: Object.fromEntries(chosen.map((one) => [one.row.id, one.name])) };
     const helpers = await Promise.all(chosen.map(async (one, i) => {
       const spki = fromBase64Url(one.row.publicKey!), id = one.row.id;
-      return {
-        id, place: parts[i].place, shareSealed: toBase64Url(await wrapKeyP256(spki, partAad(setId, id), new Uint8Array([parts[i].place, ...parts[i].bytes]))),
-        cardSealed: toBase64Url(await wrapKeyP256(spki, cardAad(setId, id), utf8.encode(JSON.stringify(card))))
-      };
+      const share = await wrapKeyP256(spki, partAad(setId, id), new Uint8Array([parts[i].place, ...parts[i].bytes]));
+      const mac = toBase64Url(await cardMac((await linkKeys(fromBase64Url(one.secret))).bond, who.accountId, setId, id, share, card));
+      return { id, place: parts[i].place, shareSealed: toBase64Url(share), cardSealed: toBase64Url(await wrapKeyP256(spki, cardAad(setId, id), utf8.encode(JSON.stringify({ ...card, mac } satisfies Card)))) };
     }));
     /* Proved before anything is sent: two parts really open the box, and what comes out is the master key. */
     const back = await open(combine([parts[0], parts[parts.length - 1]]), boxAad(who.accountId, setId), box);
@@ -146,34 +156,41 @@ export async function chooseHelpers(who: Who, chosen: readonly Helper[], waitDay
 
 export const dropHelper = (id: string): Promise<unknown> => post(`/recovery/helper/${encodeURIComponent(id)}/drop`, {});
 export const endHelpers = async (who: Who, password: string): Promise<unknown> => post('/recovery/end', await passwordProof(who, password));
-export const objectTo = (id: string): Promise<unknown> => post(`/recovery/request/${encodeURIComponent(id)}/object`, {});
+/** `late`: the other device had already been given what opens the key. */
+export const objectTo = (id: string): Promise<{ readonly late?: boolean }> => post(`/recovery/request/${encodeURIComponent(id)}/object`, {});
 export const leaveHelping = (helperId: string): Promise<unknown> => post(`/recovery/helping/${encodeURIComponent(helperId)}/leave`, {});
 
-/* -- The twelve digits ------------------------------------------------------------------------------------------------------ */
+/* -- The sixteen digits ------------------------------------------------------------------------------------------------------ */
 
 /**
- * Twelve digits from a public key, slowly on purpose (the same Argon2id as a password): nobody, the service included, finds a second key with the same
+ * Sixteen digits from a public key, slowly on purpose (the same Argon2id as a password): nobody, the service included, finds a second key with the same
  * digits. So typing them IS the comparison.
  */
 export async function digitsOf(publicKey: Uint8Array): Promise<string> {
   const bytes = await argon2idBytes(toBase64Url(publicKey), (await sha256Bytes(utf8.encode('recreatio:v1:recovery-digits'))).slice(0, 16));
   let n = 0n;
   for (const b of bytes) n = (n << 8n) | BigInt(b);
-  return (n % 1_000_000_000_000n).toString().padStart(12, '0');
+  return (n % 10_000_000_000_000_000n).toString().padStart(DIGITS, '0');
 }
 
 export const cleanDigits = (typed: string): string => typed.replace(/\D/g, '');
 
 /* -- A helper asks or agrees -------------------------------------------------------------------------------------------------- */
 
-async function helperKey(who: Who, row: HelpingRow): Promise<Uint8Array> {
+async function heldOf(who: Who, row: HelpingRow): Promise<Held> {
   if (row.privateSealed === null) throw new WorkspaceError(t('recovery.err.noKey'));
-  return open(await ownKey(who), ownKeyAad(row.helperId), fromBase64Url(row.privateSealed));
+  return JSON.parse(await openText(await ownKey(who), ownKeyAad(row.helperId), fromBase64Url(row.privateSealed))) as Held;
 }
 
-export async function openCard(who: Who, row: HelpingRow): Promise<Card | null> {
-  if (row.cardSealed === null || row.setId === null) return null;
-  return JSON.parse(textOf(await unwrapKeyP256(await helperKey(who, row), cardAad(row.setId, row.helperId), fromBase64Url(row.cardSealed)))) as Card;
+/** Whom I help, as the link said it, and the other helpers. `true`: this part really is the one this person made for me. */
+export async function openCard(who: Who, row: HelpingRow): Promise<{ readonly person: string; readonly helpers: Readonly<Record<string, string>>; readonly genuine: boolean }> {
+  const held = await heldOf(who, row);
+  if (row.cardSealed === null || row.setId === null || row.shareSealed === null) return { person: held.person, helpers: {}, genuine: false };
+  try {
+    const card = JSON.parse(textOf(await unwrapKeyP256(fromBase64Url(held.key), cardAad(row.setId, row.helperId), fromBase64Url(row.cardSealed)))) as Card;
+    const genuine = sameBytes(fromBase64Url(card.mac), await cardMac(fromBase64Url(held.bond), row.personId, row.setId, row.helperId, fromBase64Url(row.shareSealed), card));
+    return { person: held.person, helpers: genuine ? card.helpers : {}, genuine };
+  } catch { return { person: held.person, helpers: {}, genuine: false }; }
 }
 
 async function partFor(who: Who, row: HelpingRow, number: string): Promise<string> {
@@ -181,18 +198,24 @@ async function partFor(who: Who, row: HelpingRow, number: string): Promise<strin
   const spki = fromBase64Url(publicKey);
   if (await digitsOf(spki) !== number) throw new WorkspaceError(t('recovery.err.digits'));
   if (row.shareSealed === null || row.setId === null) throw new WorkspaceError(t('recovery.err.noKey'));
-  const part = await unwrapKeyP256(await helperKey(who, row), partAad(row.setId, row.helperId), fromBase64Url(row.shareSealed));
+  if (!(await openCard(who, row)).genuine) throw new WorkspaceError(t('recovery.err.notTheirs'));
+  const part = await unwrapKeyP256(fromBase64Url((await heldOf(who, row)).key), partAad(row.setId, row.helperId), fromBase64Url(row.shareSealed));
   try { return toBase64Url(await wrapKeyP256(spki, deviceAad(number, row.helperId), part)); } finally { part.fill(0); }
 }
 
-export async function askFor(who: Who, row: HelpingRow, number: string): Promise<void> {
-  await post('/recovery/request', { helperId: row.helperId, number, forDevice: await partFor(who, row, number) });
+/** With the own password: an open browser of a helper must not be enough. */
+const proved = async (who: Who, password: string) => ({ signInKeyBase64Url: ((await passwordProof(who, password)) as { readonly signInKeyBase64Url?: string }).signInKeyBase64Url });
+
+export async function askFor(who: Who, row: HelpingRow, number: string, password: string): Promise<void> {
+  await post('/recovery/request', { helperId: row.helperId, number, forDevice: await partFor(who, row, number), ...await proved(who, password) });
 }
 
-export async function agreeTo(who: Who, row: HelpingRow, number: string): Promise<void> {
+export async function agreeTo(who: Who, row: HelpingRow, number: string, password: string): Promise<void> {
   if (row.request === null) throw new WorkspaceError(t('recovery.err.noKey'));
-  await post(`/recovery/request/${encodeURIComponent(row.request.id)}/agree`, { number, forDevice: await partFor(who, row, number) });
+  await post(`/recovery/request/${encodeURIComponent(row.request.id)}/agree`, { number, forDevice: await partFor(who, row, number), ...await proved(who, password) });
 }
+
+export const withdraw = (requestId: string): Promise<unknown> => post(`/recovery/request/${encodeURIComponent(requestId)}/withdraw`, {});
 
 /* -- The new device --------------------------------------------------------------------------------------------------------------- */
 
@@ -204,7 +227,7 @@ const DEVICE = 'recreatio:recovery-device';
 export function keptDevice(): NewDevice | null {
   try {
     const raw = JSON.parse(localStorage.getItem(DEVICE) ?? 'null') as NewDevice | null;
-    return raw !== null && /^\d{12}$/.test(raw.number) && typeof raw.secret === 'string' && typeof raw.privateKey === 'string' && typeof raw.publicKey === 'string' ? raw : null;
+    return raw !== null && raw.number.length === DIGITS && typeof raw.secret === 'string' && typeof raw.privateKey === 'string' && typeof raw.publicKey === 'string' ? raw : null;
   } catch { return null; }
 }
 export const forgetDevice = (): void => { try { localStorage.removeItem(DEVICE); } catch { /* nothing was kept */ } };
@@ -224,6 +247,9 @@ export interface DeviceState {
   readonly requestId?: string; readonly setId?: string; readonly accountId?: string; readonly loginId?: string; readonly rootRoleId?: string;
   readonly signPrivateSealed?: string; readonly boxSealed?: string; readonly parts?: readonly { readonly helperId: string; readonly place: number; readonly forDevice: string }[];
 }
+
+/** Gives up on this device: its request ends, so that another device can begin. Only then the device forgets. */
+export const giveUp = async (device: NewDevice): Promise<void> => { await post('/recovery/device/cancel', { number: device.number, secret: device.secret }); forgetDevice(); };
 
 export const deviceState = (device: NewDevice): Promise<DeviceState> => post<DeviceState>('/recovery/device/state', { number: device.number, secret: device.secret });
 

@@ -118,7 +118,7 @@ public static partial class Auth
                 return;
             }
 
-            await StartSessionAsync(ctx, connection, accountId);
+            if (!await StartCheckedSessionAsync(ctx, connection, accountId, "own_login_verifier", verifier!)) return;
             await ctx.Response.WriteAsJsonAsync(WhoReply(accountId, name, masterSealed, new OwnState(true, ownMaster), false, keeping));
         }
         finally

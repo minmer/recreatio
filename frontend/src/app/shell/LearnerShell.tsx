@@ -23,6 +23,7 @@ import { Workspace } from '../workspace/Workspace';
 import { useUpdateSearch } from './updateSearch';
 import { ViewGuard } from './ViewGuard';
 
+const RecoveryWatch = lazy(() => import('../recovery/Watch'));
 const LearnerHome = lazy(() => import('../cogita/classes/LearnerHome').then((m) => ({ default: m.LearnerHome })));
 
 /** Die Startseite der kleinen Werkstatt. */
@@ -76,6 +77,7 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
         />
       </header>
       <main className="wk-main cl-main">
+        <Suspense fallback={null}><RecoveryWatch who={who} /></Suspense>
         <HeaderSlotContext.Provider value={slot}>
           <ViewGuard>
             <Suspense fallback={<Loading />}>

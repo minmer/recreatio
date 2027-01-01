@@ -209,6 +209,12 @@ public static class AccountDeletion
 
         await using (var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct))
         {
+            /* The row of the account first, as everything of 0174 does: nobody waits for the other the wrong way round. */
+            await using (var first = new SqlCommand("SELECT COUNT(*) FROM app.account WITH (UPDLOCK, HOLDLOCK, ROWLOCK) WHERE id = @id;", connection, tx))
+            {
+                first.Parameters.AddWithValue("@id", accountId);
+                await first.ExecuteScalarAsync(ct);
+            }
             var doomed = await DoomedAsync(connection, tx, accountId, ct);
             await AnalyseAsync(connection, tx, doomed, ct);
             var now = DateTimeOffset.UtcNow;

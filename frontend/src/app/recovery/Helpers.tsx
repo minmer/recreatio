@@ -11,15 +11,16 @@ import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
 import { QrCode } from '../ui/QrCode';
-import { dayOf, Failed, inThrees, Password, Record, useDoing } from './bits';
+import { dayOf, Failed, inFours, Password, Record, useDoing } from './bits';
 import {
-  agreeTo, askFor, chooseHelpers, cleanDigits, dropHelper, endHelpers, HELPERS_AT_LEAST, invite, leaveHelping, loadRecovery, openCard, openHelpers, WAIT,
+  agreeTo, askFor, chooseHelpers, cleanDigits, dropHelper, endHelpers, HELPERS_AT_LEAST, invite, leaveHelping, loadRecovery, openCard, openHelpers, DIGITS, WAIT, withdraw,
   type Helper, type HelpingRow, type RecoveryState
 } from './flow';
+import { NewPassword } from './NewPassword';
 import { invitePath } from './paths';
 import { recordIsWhole } from './record';
 
-interface Helping { readonly row: HelpingRow; readonly person: string; readonly names: Readonly<Record<string, string>>; readonly whole: boolean }
+interface Helping { readonly row: HelpingRow; readonly person: string; readonly genuine: boolean; readonly names: Readonly<Record<string, string>>; readonly whole: boolean }
 interface All { readonly state: RecoveryState; readonly helpers: readonly Helper[]; readonly helping: readonly Helping[]; readonly whole: boolean }
 
 async function load(who: Who): Promise<All> {
@@ -28,7 +29,7 @@ async function load(who: Who): Promise<All> {
     openHelpers(who, state.helpers),
     Promise.all(state.helping.map(async (row) => {
       const card = await openCard(who, row).catch(() => null);
-      return { row, person: card?.person ?? '', names: card?.helpers ?? {}, whole: await recordIsWhole(row.personId, row.record) };
+      return { row, person: card?.person ?? '', genuine: card?.genuine ?? false, names: card?.helpers ?? {}, whole: await recordIsWhole(row.personId, row.record) };
     })),
     recordIsWhole(state.personId, state.record)
   ]);
@@ -59,13 +60,16 @@ function Mine({ who, name, all, onDone }: { readonly who: Who; readonly name: st
   const { busy, failed, run } = useDoing();
   const { state, helpers } = all;
   const nameOf = (id: string) => helpers.find((h) => h.row.id === id)?.name ?? t('recovery.somebody');
-  const [fresh, setFresh] = useState(''), [from, setFrom] = useState(name), [link, setLink] = useState<{ readonly id: string; readonly url: string } | null>(null);
+  const [keys, setKeys] = useState(false), [fresh, setFresh] = useState(''), [from, setFrom] = useState(name), [link, setLink] = useState<{ readonly id: string; readonly url: string } | null>(null);
   const [out, setOut] = useState<ReadonlySet<string>>(new Set()), [days, setDays] = useState<number>(state.set?.waitDays ?? WAIT.first), [password, setPassword] = useState('');
   const ready = helpers.filter((h) => h.genuine && !h.row.gone), chosen = ready.filter((h) => !out.has(h.row.id));
   const pairs = state.sameGroup.filter((p) => p.every((id) => chosen.some((h) => h.row.id === id)));
   const standing = helpers.filter((h) => h.row.active && !h.row.gone).length;
   const changed = state.set === null || days !== state.set.waitDays || chosen.some((h) => !h.row.active) || chosen.length !== helpers.filter((h) => h.row.active).length;
 
+  if (who.ownKeys !== true && !keys) return (
+    <section aria-labelledby="rec-mine" data-recovery-mine="keys"><h2 className="wk-h2" id="rec-mine">{t('recovery.mine.title')}</h2><p>{t('recovery.mine.ownKeys')}</p><NewPassword who={who} open onDone={() => setKeys(true)} /></section>
+  );
   return (
     <section aria-labelledby="rec-mine" data-recovery-mine={state.set === null ? 'none' : standing}>
       <h2 className="wk-h2" id="rec-mine">{t('recovery.mine.title')}</h2>
@@ -99,6 +103,7 @@ function Mine({ who, name, all, onDone }: { readonly who: Who; readonly name: st
 
       {chosen.length < HELPERS_AT_LEAST ? <p>{t('recovery.mine.three')}</p> : (
         <form data-recovery-choose="" onSubmit={(e) => { e.preventDefault(); if (password !== '' && !busy) void run(async () => { await chooseHelpers(who, chosen, days, from.trim() || name, password); setPassword(''); setOut(new Set()); await onDone(); }); }}>
+          {chosen.some((h) => !h.row.active) && <p>{t('recovery.mine.askThem')}</p>}
           {pairs.map(([a, b]) => <p className="wk-warn" key={a + b} data-recovery-same-group="">{t('recovery.mine.sameGroup', { one: nameOf(a), two: nameOf(b) })}</p>)}
           <label className="wk-field"><span>{t('recovery.mine.wait')}</span>
             <select value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 10, 14, 21, 30].map((n) => <option key={n} value={n}>{t('recovery.mine.days', { count: n })}</option>)}</select></label>
@@ -120,23 +125,27 @@ function Mine({ who, name, all, onDone }: { readonly who: Who; readonly name: st
 function HelpingOne({ who, one, digits, onDone }: { readonly who: Who; readonly one: Helping; readonly digits: string; readonly onDone: () => Promise<void> }) {
   const t = useT();
   const { busy, failed, run } = useDoing();
-  const [typed, setTyped] = useState(digits), [met, setMet] = useState(false), [leaving, setLeaving] = useState(false);
-  const { row } = one, number = cleanDigits(typed), person = one.person === '' ? t('recovery.somebody') : one.person;
+  /* From a QR code only the first twelve: the last four are typed from the new device, by somebody who sees it. */
+  const [typed, setTyped] = useState(digits.slice(0, DIGITS - 4)), [password, setPassword] = useState(''), [met, setMet] = useState(false), [leaving, setLeaving] = useState(false);
+  const { row } = one, number = cleanDigits(typed).slice(0, DIGITS), person = one.person === '' ? t('recovery.somebody') : one.person;
   const nameOf = (id: string) => (id === row.helperId ? t('recovery.you') : one.names[id] ?? t('recovery.somebody'));
   const agreed = row.request?.agreed.includes(row.helperId) === true;
   return (
     <div className="wk-box" data-recovery-person={row.helperId}>
       <h3 className="wk-h3">{person}</h3>
-      {!row.active ? <p>{t('recovery.helping.notYet')}</p> : <>
+      {!row.active && <p>{t('recovery.helping.notYet')}</p>}
+      {row.active && !one.genuine && <p className="wk-error" role="alert">{t('recovery.err.notTheirs')}</p>}
+      {row.active && one.genuine && <>
         {row.request !== null && <p role="status">{t('recovery.helping.open', { name: nameOf(row.request.byHelperId), asked: dayOf(row.request.askedAt), until: dayOf(row.request.effectiveAt), agreed: row.request.agreed.length, needed: row.request.needed })}</p>}
-        {agreed ? <p className="wk-done">{t('recovery.helping.agreed')}</p> : (
+        {agreed ? <><p className="wk-done">{t('recovery.helping.agreed')}</p><button type="button" className="wk-link-btn" disabled={busy} data-recovery-withdraw="" onClick={() => { void run(async () => { await withdraw(row.request!.id); await onDone(); }); }}>{t('recovery.helping.withdraw')}</button></> : (
           <details className="wk-fold" open={digits !== '' || row.request !== null || undefined}>
             <summary>{t(row.request === null ? 'recovery.helping.forgot' : 'recovery.helping.agree', { name: person })}</summary>
-            <form onSubmit={(e) => { e.preventDefault(); if (number.length === 12 && met && !busy) void run(async () => { await (row.request === null ? askFor(who, row, number) : agreeTo(who, row, number)); setTyped(''); setMet(false); await onDone(); }); }}>
+            <form onSubmit={(e) => { e.preventDefault(); if (number.length === DIGITS && met && password !== '' && !busy) void run(async () => { await (row.request === null ? askFor(who, row, number, password) : agreeTo(who, row, number, password)); setTyped(''); setPassword(''); setMet(false); await onDone(); }); }}>
               <p>{t('recovery.helping.type', { name: person })}</p>
-              <label className="wk-field"><span>{t('recovery.helping.digits')}</span><input inputMode="numeric" autoComplete="off" value={inThrees(number.slice(0, 12))} onChange={(e) => setTyped(e.target.value)} /></label>
+              <label className="wk-field"><span>{t('recovery.helping.digits')}</span><input inputMode="numeric" autoComplete="off" value={inFours(number)} onChange={(e) => setTyped(e.target.value)} /></label>
               <label><input type="checkbox" checked={met} onChange={(e) => setMet(e.target.checked)} /> {t('recovery.helping.met', { name: person })}</label>
-              <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || number.length !== 12 || !met}>{t(busy ? 'recovery.helping.busy' : row.request === null ? 'recovery.helping.start' : 'recovery.helping.yes')}</button></div>
+              <Password label={t('recovery.mine.password')} value={password} onChange={setPassword} />
+              <div className="wk-actions"><button type="submit" className="wk-btn" disabled={busy || number.length !== DIGITS || !met || password === ''}>{t(busy ? 'recovery.helping.busy' : row.request === null ? 'recovery.helping.start' : 'recovery.helping.yes')}</button></div>
             </form>
           </details>
         )}

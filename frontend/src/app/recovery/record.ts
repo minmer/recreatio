@@ -3,7 +3,7 @@ import { fromBase64Url, sameBytes, sha256 } from '../core/crypto';
 
 export interface RecordLine {
   readonly sequence: number;
-  readonly kind: 'set' | 'set-ended' | 'asked' | 'agreed' | 'objected' | 'finished' | 'password';
+  readonly kind: 'set' | 'set-ended' | 'asked' | 'agreed' | 'objected' | 'finished' | 'password' | 'withdrawn' | 'expired' | 'accepted' | 'left' | 'dropped' | 'opened' | 'blocked';
   readonly byHelperId: string | null;
   readonly requestId: string | null;
   readonly atMs: number;
