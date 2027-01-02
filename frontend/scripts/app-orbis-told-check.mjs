@@ -67,17 +67,16 @@ try {
   };
   await go('a sentence more', { name: 'tells', slides: [{ name: 'falling', says: [...says, { text: 'So it is on the Moon.' }] }] }, ['Changed: slide falling · in tells · sentences'], (c) => c.slides[0].says.length === 8 && c.slides[0].text.includes('on the Moon') && c.slides[0].picture.board.items.length === 6);
   await go('the picture of two slides', { name: 'falls', pictures: [{ name: 'fall', board: { ...board, name: 'Another title' } }] }, ['Changed: picture fall · in falls · what stands in it'], (c) => c.slides.slice(1).every((s) => s.text.includes('Another title')));
-  await go('the picture is called differently', { name: 'falls', pictures: [{ name: 'drop-of-two', was: 'fall' }] }, ['Renamed: picture fall → drop-of-two · in falls'], (c) => c.slides[1].picture === 'drop-of-two' && c.slides[1].text.includes('```board'));
+  await go('the picture is called differently', { name: 'falls', pictures: [{ name: 'drop-of-two', was: 'fall' }] }, ['Changed: slide falling · in falls · picture that is told', 'Changed: slide again · in falls · picture that is told', 'Renamed: picture drop-of-two · in falls · before “fall”'], (c) => c.slides[1].picture === 'drop-of-two' && c.slides[1].text.includes('```board'));
   await go('not told any more', { name: 'tells', slides: [{ name: 'falling', says: null, picture: null, text: 'Shortly.' }] }, ['Changed: slide falling · in tells · text, sentences, picture that is told'], (c) => JSON.stringify(Object.keys(c.slides[0])) === '["n","name","text"]');
   await go('only words: the sentences themselves are the picture', { name: 'tells', slides: [{ name: 'falling', picture: null, says: [{ text: 'First this.', above: 2 }, { text: 'Then that.', above: true }] }] }, ['Changed: slide falling · in tells · sentences, picture that is told'], (c) => c.slides[0].text === 'First this.\n\nThen that.');
 
   /* == 4. Mistakes ======================================================================================================= */
   const seen = new Set();
-  const wrong = async (name, over, code, at, words = []) => {
+  const wrong = async (name, over, code, at, words = [], times = 1) => {
     const p = await M.plan([tower(over)], stateOf([base])), all = [...p.errors, ...p.warnings], hit = all.filter((f) => f.code === code);
     for (const f of all) seen.add(f.code);
-    if (hit.length !== 1 || !words.every((w) => M.findingLine(hit[0]).includes(w))) console.log(hit.map((h) => M.findingLine(h)));
-    check(`${name}: ${code}`, [hit.length, hit[0]?.path, words.every((w) => hit[0] !== undefined && M.findingLine(hit[0]).includes(w))], [1, at, true]);
+    check(`${name}: ${code}`, [hit.length, hit[0]?.path, words.every((w) => hit[0] !== undefined && M.findingLine(hit[0]).includes(w))], [times, at, true]);
   };
   const tells = (list, more = {}) => ({ name: 'tells', slides: [{ name: 'falling', says: list, ...more }] }), s0 = 'tower.slides[0]';
   await wrong('a name that is not there', tells([...says, { text: 'And the cannon ball?', show: ['ball'] }]), 'saysThing', `${s0}.says[7]`, ['falling', '8', 'And the cannon ball?', 'ball']);
@@ -93,7 +92,10 @@ try {
   await wrong('too long', tells([...says, { text: 'And so on. '.repeat(20) }]), 'saysLong', `${s0}.says[7]`, ['falling', '8', 'And so on.']);
   await wrong('more goes than stays', tells([...says, { text: 'Gone.', hide: ['first', 'air', 'drop'] }]), 'saysHidesMost', `${s0}.says`, ['falling']);
   await wrong('the board has a hint', tells(says, { picture: { board: { ...board, items: [...board.items, { id: 'more', place: 'now/air', text: 'a third thing in the same place, which is said with so many words that no board can hold them without becoming a page to read' }] } } }), 'pictureHint', `${s0}.picture`, ['falling']);
-  await wrong('the changed picture of a slide that stands already', { name: 'falls', pictures: [{ name: 'fall', board: without('guess') }] }, 'saysThing', 'tower.pictures[0]', ['falling', 'guess']).catch((e) => stopped(e));
+  await wrong('the changed picture of a slide that stands already', { name: 'falls', pictures: [{ name: 'fall', board: without('guess') }] }, 'saysThing', 'tower.pictures[0]', ['falling', 'So do heavy', 'guess'], 3);
+  /* The same picture on the next slide goes on: what the first one showed stands there, what it hid is gone. */
+  const run = await M.plan([tower({ name: 'falls', slides: [{ name: 'again', says: [{ text: 'The guess is gone.', hide: ['guess'] }] }] })], stateOf([base]));
+  check('the next slide with the same picture goes on in it', codes(run.warnings), ['saysHidesEarly']);
   const own = [...M.ERRORS, ...M.WARNINGS].filter((c) => /^(says|picture(?!Missing)|twoPictures)/.test(c));
   check('every mistake was seen', [own.length, own.filter((c) => !seen.has(c))], [12, []]);
 
@@ -105,6 +107,9 @@ try {
   check('a slide above uses the picture of the base', [lines(up.p), (await M.plan([above], two(base))).empty], [['New: slide on-deck · in falls'], true]);
   const less = (await importInto([base], [tower({ name: 'falls', pictures: [{ name: 'fall', board: without('guess') }], slides: [{ name: 'falling', says: says.map(({ back: _b, hide: _h, ...s }) => ({ ...s, ...(s.show === undefined ? {} : { show: s.show.filter((x) => x !== 'guess') }) })) }] })])).layer;
   const late = await M.plan([above], two(less));
-  console.log(refused(late));
   check('gone from the base: the next import says so, with the slide and the sentence', [codes(late.errors), late.errors.length > 0 && ['on-deck', 'On deck, too.', 'guess'].every((w) => refused(late)[0].includes(w))], [['saysThing'], true]);
-  const cut = M.standsAt(M.thingsIn(M.boardOf(without('guess'))), [{ highlight: ['gu
+  const cut = M.standsAt(M.thingsIn(M.boardOf(without('guess'))), [{ highlight: ['guess'] }], 0);
+  check('… and until then the sentence is said and the picture stands whole', [...cut], []);
+
+} catch (e) { stopped(e); }
+finish('told slides');

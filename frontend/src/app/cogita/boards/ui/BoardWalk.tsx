@@ -10,6 +10,9 @@
  * All three show the same boards in the same order, and go from one to the next by the same way (`way.ts` where no clock carries it).
  * The speed of the recording (`media/rate.ts`) is known to the walk: at 2× it plans for real seconds, and a change of speed goes on from where
  * the picture is. Whoever moves the board or goes in by themselves stops the following; one tap brings them back to where the sermon is.
+ *
+ * BUILD UP (2027-01-02): while it is followed, a board holds what was said so far (`growth.ts`, `scheme/standing.ts`); the switch stands beside the
+ * speed. Whoever looks around by themselves has the whole board before them.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -20,10 +23,14 @@ import { SpeedButton } from '../../media/SpeedButton';
 import type { Range, SaidPassage } from '../../../scriptorium/sermons/passages/passages';
 import type { SaidAll } from '../../../scriptorium/sermons/passages/said';
 import { atSpeed, boardOf, frameAt, holds, neverOn, planWalk, readWalk, sameMoment, trailTo, walkOf, type Frame, type Pin, type Step } from '../../../scriptorium/sermons/passages/walk';
+import { growthOf } from '../../../scriptorium/sermons/passages/growth';
 import { usePlayerBus, usePlayerNow, type PlayedPiece } from '../../../scriptorium/sermons/playerBus';
+import { buildKey, BuildUpButton, useBuildUp } from '../../../pages/motion/scene/scheme/BuildUp';
 import type { SchemeState } from '../../../pages/motion/scene/scheme/SchemeStage';
+import { comesWith, standsAt, thingsOf } from '../../../pages/motion/scene/scheme/standing';
 import { Icon } from '../../../ui/icons';
 import { useMotion } from '../../../ui/motion';
+import { schemeOf } from '../boardScheme';
 import type { BoardWorld } from '../boardWorld';
 import { BoardPlace, type BoardPlaceProps } from './BoardPlace';
 import { useOwnTrail } from './ownTrail';
@@ -77,6 +84,8 @@ export function BoardWalk({ world, said, delivery, roots, play, ways, change }: 
   const [only, setOnly] = useState(false);
   const [lit, setLit] = useState<readonly Range[]>(NO_RANGES);
   const [roamed, setRoamed] = useState(false);
+  const [home, setHome] = useState(0);
+  const builds = useBuildUp();
   /** A place was asked for from the box of a card: the board stays where the reader is. */
   const held = useRef(false);
 
@@ -126,7 +135,7 @@ export function BoardWalk({ world, said, delivery, roots, play, ways, change }: 
 
   /* there is one home: also what stands elsewhere is entered from it */
   const onTrail: BoardPlaceProps['onTrail'] = (next, by, m) => { setFollow(false); setMark(m ?? null); goOwn(by === 'jump' ? trailTo(trail, next[next.length - 1]!.board, roots, look) : next, by); };
-  const bring = () => { setTurn(null); setMark(null); setFollow(true); goOwn(null, 'walk'); };
+  const bring = () => { if (roamed) setHome((n) => n + 1); setTurn(null); setMark(null); setFollow(true); goOwn(null, 'walk'); };
   const go = (i: number) => {
     const p = passages[i];
     if (p === undefined) return;
@@ -145,6 +154,7 @@ export function BoardWalk({ world, said, delivery, roots, play, ways, change }: 
 
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || (e.target as HTMLElement).closest('input, select, textarea') !== null) return;
+    if (passages.length > 0 && buildKey(e)) { e.preventDefault(); return; }
     const by = e.key === 'ArrowRight' || e.key === 'PageDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'PageUp' ? -1 : 0;
     if (by === 0 || passages.length === 0) return;
     e.preventDefault();
@@ -156,10 +166,30 @@ export function BoardWalk({ world, said, delivery, roots, play, ways, change }: 
   const marked = onWay ?? here?.mark ?? NOTHING;
   const drawn = onWay === null && here !== undefined ? here.links : NOTHING;
   const fresh = onWay === null && here?.passage !== undefined ? here.first ?? NOTHING : NOTHING;
+  /* -- what is there: what was said so far of this board; on the way also the thing one goes into */
+  const growth = useMemo(() => {
+    const b = shownBoard === undefined || passages.length === 0 ? undefined : look(shownBoard); const scheme = b === undefined ? null : schemeOf(b, world);
+    return scheme === null ? null : { things: thingsOf(scheme, world.book), steps: growthOf(b!.id, passages, look) };
+  }, [shownBoard, look, world, passages]);
+  const stop = frame?.stop ?? -1;
+  /* going back by hand nothing is new, and nothing is taken away that will be there again */
+  const before = useRef(stop); const onward = useRef(true);
+  if (before.current !== stop) { onward.current = stop > before.current; before.current = stop; }
+  const arriving = onward.current && (onWay !== null || here === undefined || here.going === true);
+  const upTo = arriving ? stop - 1 : stop;
+  const also = useMemo(() => (arriving ? marked : NOTHING), [arriving, marked]);
+  const grows = builds && follow && !roamed && growth !== null;
+  const stands = useMemo(() => (grows ? standsAt(growth.things, growth.steps, upTo, also) : undefined), [grows, growth, upTo, also]);
+  const lasts = current === undefined ? 0 : heard ? (current.to - current.from) / rate : clock === null ? current.to - current.from : slow[spoken]!.to - slow[spoken]!.from;
+  const comes = useMemo(() => {
+    if (!grows || arriving || stands === undefined || upTo < 0 || !onward.current) return undefined;
+    const ids = comesWith(growth.things, standsAt(growth.things, growth.steps, upTo - 1), stands);
+    return ids.length === 0 ? undefined : { key: `${passages[upTo]?.id} ${shownBoard}`, ids, ms: lasts * 1000 };
+  }, [grows, arriving, stands, upTo, growth, passages, shownBoard, lasts]);
   const state = useMemo<SchemeState | undefined>(() => (never === null ? undefined : {
-    now: new Set([...marked, ...drawn.map((l) => `l:${l}`)]), never, only,
-    ...(fresh.length === 0 || current === undefined ? {} : { first: { key: `${current.id} ${shownBoard}`, ids: fresh.filter((x) => !x.startsWith('l:')), links: drawn.map((l) => `l:${l}`), ms: (current.to - current.from) * 1000 } })
-  }), [never, only, marked, drawn, fresh, shownBoard, current]);
+    now: new Set([...marked, ...drawn.map((l) => `l:${l}`)]), never, only, ...(stands === undefined ? {} : { stands }), ...(comes === undefined ? {} : { comes }),
+    ...(fresh.length === 0 || current === undefined ? {} : { first: { key: `${current.id} ${shownBoard}`, ids: fresh.filter((x) => !x.startsWith('l:')), links: drawn.map((l) => `l:${l}`), ms: lasts * 1000 } })
+  }), [never, only, marked, drawn, fresh, shownBoard, current, stands, comes, lasts]);
   /* what is marked is in the picture; the way in as well */
   const focus = useMemo(() => (follow ? [...marked, ...drawn.map((l) => `l:${l}`)] : null), [follow, marked, drawn]);
 
@@ -177,7 +207,7 @@ export function BoardWalk({ world, said, delivery, roots, play, ways, change }: 
         <p className="bd-chips">{roots.map((r) => <button key={r} type="button" className="ui-tag" aria-pressed={open === r} onClick={() => onTrail([{ board: r }], 'jump')}>{look(r)?.name ?? '…'}</button>)}</p>
       )}
       <BoardPlace world={world} said={said} here={delivery} trail={trail} onTrail={onTrail} mark={follow ? null : mark} {...(state === undefined ? {} : { state })} focus={focus} play={place} {...(ways === undefined ? {} : { ways })} {...(change === undefined ? {} : { change })}
-        onPlaces={setLit} onRoam={setRoamed}
+        onPlaces={setLit} onRoam={setRoamed} home={home}
         tools={passages.length === 0 ? undefined : <button type="button" className="wk-btn wk-btn-quiet wk-btn-small" aria-pressed={only} onClick={() => setOnly(!only)} data-walk-only="">{t('boards.walk.only')}</button>}
         below={passages.length === 0 ? undefined : (
           <div className="bd-under">
@@ -189,8 +219,9 @@ export function BoardWalk({ world, said, delivery, roots, play, ways, change }: 
               <button type="button" className="wk-btn wk-btn-quiet wk-btn-small" aria-pressed={running} onClick={walk} data-walk-read=""><Icon name={running ? 'pause' : 'play'} /> {t('boards.walk.read')}</button>
               {bus !== null && <button type="button" className="wk-btn wk-btn-quiet wk-btn-small" aria-pressed={heard} onClick={listen} data-walk-listen=""><Icon name={heard ? 'pause' : 'music'} /> {t('boards.walk.listen')}</button>}
               <SpeedButton />
+              <BuildUpButton />
               {bus !== null && <label className="wk-check"><input type="checkbox" checked={follow} onChange={(e) => (e.target.checked ? bring() : (goOwn(trail, 'walk'), setFollow(false)))} /><span>{t('sermonBoard.ways.follow')}</span></label>}
-              {(away || (roamed && follow && (heard || running))) && <button type="button" className="wk-btn wk-btn-small" onClick={bring} data-walk-back="">{t('boards.walk.back')}</button>}
+              {(away || (roamed && follow)) && <button type="button" className="wk-btn wk-btn-small" onClick={bring} data-walk-back="">{t('boards.walk.back')}</button>}
               <span className="bd-muted" aria-live="polite">{step < 0 ? t('boards.walk.count', { count: passages.length }) : `${step + 1} / ${passages.length}`}</span>
             </div>
           </div>

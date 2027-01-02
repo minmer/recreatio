@@ -24,6 +24,9 @@ export interface SaidPassage {
   readonly own: string;
   readonly links: readonly PassageLink[];
   readonly caption: string;
+  /** From here on these are gone from their board, or stand back (`growth.ts`). Seldom; without them a board only grows. */
+  readonly hide?: readonly PassageOn[];
+  readonly back?: readonly PassageOn[];
   /** Why whoever described it was not sure: a place to listen to. */
   readonly doubt: string;
   readonly proposed: boolean;
@@ -35,13 +38,16 @@ export const SPOKEN_ALL: ReadonlySet<string> = new Set(SPOKEN_KINDS.map((k) => k
 const number = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : Number.NaN);
 const firstRef = (v: unknown): string => (Array.isArray(v) ? (typeof v[0] === 'string' ? v[0] : '') : typeof v === 'string' ? v : '');
 
+const pointsOf = (raw: Readonly<Record<string, unknown>>, key: string): PassageOn[] => itemsOf(raw, key).flatMap((x) => { const board = firstRef(x.board); return board === '' ? [] : [{ board, item: str(x, 'item') }]; });
 export function readPassage(raw: Readonly<Record<string, unknown>>): SaidPassage | null {
   const from = number(raw.from);
   const to = number(raw.to);
   if (Number.isNaN(from) || Number.isNaN(to) || to <= from) return null;
+  const hide = pointsOf(raw, 'hide'); const back = pointsOf(raw, 'back');
   return {
+    ...(hide.length === 0 ? {} : { hide }), ...(back.length === 0 ? {} : { back }),
     id: str(raw, 'id'), from, to, quote: str(raw, 'quote'), kinds: tagsOf(raw, 'kinds'), needs: tagsOf(raw, 'needs'), own: str(raw, 'own').trim(), caption: str(raw, 'caption').trim(), doubt: str(raw, 'doubt').trim(),
-    on: itemsOf(raw, 'on').flatMap((x) => { const board = firstRef(x.board); return board === '' ? [] : [{ board, item: str(x, 'item') }]; }),
+    on: pointsOf(raw, 'on'),
     links: itemsOf(raw, 'links').flatMap((x) => { const board = firstRef(x.board); return board === '' || str(x, 'link') === '' ? [] : [{ board, link: str(x, 'link') }]; }),
     issues: itemsOf(raw, 'issues').flatMap((x) => { const issue = firstRef(x.issue); return issue === '' ? [] : [{ issue, role: str(x, 'role') === 'support' ? 'support' as const : 'core' as const }]; }),
     proposed: str(raw, 'proposed') === 'yes'
@@ -59,15 +65,16 @@ export interface PassageMoves {
 export function movedPassages(list: readonly SaidPassage[], moves: PassageMoves): readonly SaidPassage[] {
   if (moves.none) return list;
   const once = <T,>(xs: readonly T[], key: (x: T) => string): T[] => xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
+  const points = (xs: readonly PassageOn[]): PassageOn[] => once(xs.map((x) => moves.item(x.board, x.item)), (x) => `${x.board} ${x.item}`);
   return list.map((p) => ({
-    ...p, on: once(p.on.map((x) => moves.item(x.board, x.item)), (x) => `${x.board} ${x.item}`), links: once(p.links.map((x) => moves.link(x.board, x.link)), (x) => `${x.board} ${x.link}`),
+    ...p, on: points(p.on), ...(p.hide === undefined ? {} : { hide: points(p.hide) }), ...(p.back === undefined ? {} : { back: points(p.back) }), links: once(p.links.map((x) => moves.link(x.board, x.link)), (x) => `${x.board} ${x.link}`),
     issues: once(p.issues.map((x) => ({ ...x, issue: moves.id(x.issue) })), (x) => x.issue)
   }));
 }
 /** The same for a passage as it is stored. */
 export const movedRaw = (raw: Readonly<Record<string, unknown>>, moves: PassageMoves): Record<string, unknown> => ({
   ...raw,
-  ...(Array.isArray(raw.on) ? { on: itemsOf(raw, 'on').map((x) => ({ ...x, ...moves.item(firstRef(x.board), str(x, 'item')) })) } : {}),
+  ...Object.fromEntries(['on', 'hide', 'back'].flatMap((k) => (Array.isArray(raw[k]) ? [[k, itemsOf(raw, k).map((x) => ({ ...x, ...moves.item(firstRef(x.board), str(x, 'item')) }))]] : []))),
   ...(Array.isArray(raw.links) ? { links: itemsOf(raw, 'links').map((x) => ({ ...x, ...moves.link(firstRef(x.board), str(x, 'link')) })) } : {}),
   ...(Array.isArray(raw.issues) ? { issues: itemsOf(raw, 'issues').map((x) => ({ ...x, issue: moves.id(firstRef(x.issue)) })) } : {})
 });

@@ -542,12 +542,12 @@ export class SchemeEngine {
     if (this.entered) { this.entered = false; this.seeing.clear(); this.wants = comes === undefined ? next : this.wanted(new Map([...(this.state.stands ?? []), ...comes.ids.map((id) => [id, 'notYet'] as const)])); this.draw(); }
     const keys = new Set([...this.wants.keys(), ...next.keys()]);
     const changed = [...keys].flatMap((key) => { const to = next.get(key) ?? 1; const from = this.strength(key); const now = this.seeing.get(key); return (now?.to ?? from) === to && now === undefined ? [] : [{ key, from, to, same: now?.to === to }]; });
-    if (level !== 'full' || this.morph !== null && comes === undefined) { this.seeing.clear(); this.wants = next; if (changed.length > 0) this.draw(); return; }
+    if (level !== 'full' || this.morph !== null && this.state.comes === undefined) { this.seeing.clear(); this.wants = next; if (changed.length > 0) this.draw(); return; }
     const after = comes === undefined ? null : turns(this.side.laid, comes, this.play?.steps ?? [], this.play?.ms ?? 0);
     for (const { key, from, to, same } of changed) {
       const x = this.seeing.get(key);
-      /* what is on its way goes on; what still waited comes now */
-      if (same && x !== undefined) { if (x.t0 === null || performance.now() - x.t0 < x.after) this.seeing.set(key, { ...x, t0: null, after: 0 }); continue; }
+      /* what is on its way goes on, also what waits for its turn; only when nothing is being told any more it comes now */
+      if (same && x !== undefined) { if (this.state.comes === undefined && (x.t0 === null || performance.now() - x.t0 < x.after)) this.seeing.set(key, { ...x, t0: null, after: 0 }); continue; }
       this.seeing.set(key, { from, to, t0: null, after: to > from ? after?.get(key) ?? 0 : 0, ms: to > from && after?.has(key) === true ? COMES_MS : GOES_MS });
     }
     this.wants = next;

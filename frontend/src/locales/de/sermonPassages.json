@@ -21,6 +21,10 @@
     "unreachable": "„{title}”: Die Tafel „{board}” ist von der Haupttafel „{main}” aus nicht zu erreichen. Setze sie dort als Kind ein oder unter eines ihrer Kinder.",
     "boardsMany": "„{title}”: {count} Tafeln in einer Predigt; mehr als {max} sind schwer zu verfolgen.",
     "changesMany": "„{title}”: {count} Tafelwechsel, im Schnitt alle {every} s einer. Weniger ist ruhiger: höchstens einer alle {least} s. Oft genügt eine Markierung auf der Tafel, die schon offen ist.",
+    "hideNothing": "„{title}“, Stelle \"{id}\": \"hide\" und \"back\" brauchen ein Element der Tafel {board} (\"@…#item\"); ohne es geschieht nichts.",
+    "hiddenSoon": "„{title}“, Tafel „{board}“: wird ausgeblendet und innerhalb von {least} s wieder erwähnt: {list}. Lass es stehen (höchstens \"back\").",
+    "hiddenMain": "„{title}“, Tafel „{board}“: ausgeblendet, obwohl es die Tafel trägt: {list}. Wer zuschaut, vergisst, worum es ging; besser \"back\".",
+    "hiddenMost": "„{title}“, Tafel „{board}“: Am Ende sind {count} von {all} Dingen ausgeblendet. Das letzte Bild soll das sein, was bleibt.",
     "shortStay": "„{title}”: Auf diesen Tafeln bleibt die Predigt weniger als {least} s: {list}. Markiere das Ding lieber auf der Tafel davor."
   },
   "times": {

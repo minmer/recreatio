@@ -72,6 +72,8 @@ From the times of the VTT, exactly: `from` is the start of the first word, `to` 
 | **which issue, and how important for it** | *core*: without it one does not understand the answer · *support*: helps · otherwise it belongs elsewhere |
 | **what it needs** | the passage without which it would be misunderstood: usually an earlier one, for a provocation its later resolution |
 
+- **The board grows in the order of the passages.** At the beginning only its bones are there (the title, the names of rows, the ends of a scale); each passage brings what its `on` and `links` name, and it stays. So each passage names **what it introduces, not what comes later**. If he announces three things and explains them one after another, the passage of the announcement names the thing they hang on, and each of the three comes with its own passage. What nobody names comes by itself with the last passage; there is no field for "appear at".
+- **Hardly anything goes away.** What was only a help and would now be in the way (an example, a refuted objection, a first wrong picture) may be hidden with `hide`; what has done its work but is worth looking back to stands back with `back`. In doubt `back`, mostly neither. Never hide what the board is about, nor something he speaks of again shortly after.
 - One explanation may be scattered: it starts, ten sentences of something else follow, it goes on.
 - One and the same passage is core for one issue and unimportant for another.
 - One thought has **a list of places**, all equal.
@@ -134,7 +136,7 @@ So prepare the import for this minute: few open points, each with its exact plac
 
 - **The board of the subject**, two levels, everything readable.
 - **What was said here**, at the press of a button.
-- **The walk:** the sermon begins on its main board. Before going in, the thing we go into is marked; it becomes the title, and the way back leads out again, always over the board both have in common. What is spoken of is underlined; what is spoken of for the first time also moves once, in the way of its form. The rest stands still and helps to understand. Without sound and by hand it is the same way, board after board.
+- **The walk:** the sermon begins on its main board. Before going in, the thing we go into is marked; it becomes the title, and the way back leads out again, always over the board both have in common. The board grows: what is spoken of for the first time comes, in the way of its form, and is underlined; what was there before stands still and helps to understand. Whoever prefers the whole board from the beginning switches "Build up" off. Without sound and by hand it is the same way, board after board.
 - **The concrete words** of this sermon (`own`, `caption`) stand in one line beneath the board, never on it.
 - **Only what he needs:** the core passages of one question, one after the other, also across several sermons, with the hint on what occasion each was said.
 - Always one tap to the whole sermon. Most people will simply choose by date, and that stays the simplest way.
@@ -264,7 +266,9 @@ Values of `kinds`: <!--sermon-kinds-->. Of `audience`: <!--audiences-->. For a s
 | `issues` | `[{ "issue": "@zag/…", "role": "core" }]`: `core` or `support` |
 | `needs` | ids of passages without which this one is misunderstood; they are played with it, and what those need too, in the order of the recording |
 | `own` | the concrete words of this sermon for the card, short: "400 thousand". With several places in `on` they belong to the first card |
-| `links` | connections that grow while this is said: `"@tab/…#l1"` |
+| `links` | connections that grow while this is said: `"@tab/…#l1"`. A connection brings both its ends; one that nobody names comes as soon as both ends are there |
+| `back` | seldom: what stands back from this passage on, quiet and still readable; written as in `on` |
+| `hide` | the exception: what is gone from this passage on, its place stays empty; written as in `on`. Spoken of again, it comes back to the same place |
 | `caption` | a few words while it is said. `own` and `caption` share one line beneath the board; `own` goes first |
 | `doubt` | only when you are not sure: one sentence, what the author should listen for. It becomes a place to listen to |
 

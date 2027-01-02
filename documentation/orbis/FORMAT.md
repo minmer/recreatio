@@ -1,7 +1,7 @@
 # Orbis: what an author writes (contract for import and export)
 
 Four documents: the world's data, one region, one tower, and filters (what belongs to a class or a topic). Shares and losses are percent. Names are lower-case letters, digits and `-`,
-unique per layer (towers, regions) or per tower (groups, questions, entrances, slides, bridges). Computed values never appear and are
+unique per layer (towers, regions) or per tower (groups, questions, entrances, slides, bridges, pictures). Computed values never appear and are
 refused by name (`height`, `position`, `reach`).
 **The world's `title` is only a suggestion for something new; a world that exists keeps its name** (the owner renames it by hand; the short name stays).
 
@@ -67,6 +67,27 @@ refused by name (`height`, `position`, `reach`).
 - `slides[].groups` in a tower: the slide is shown if one of these groups is there; without it, to everybody.
 - The check says, once per filter with a list: needed towers that are on only in part, what comes along, what waits for a higher class, groups without a question that can be asked, questions that need or test something that is not there, groups without a slide; as information: towers and minutes by region, slides everybody sees, what joined by itself, and what is in no filter.
 - A learner's own filters are the same document, without a class (`import/ownFilter.ts`); they go into the choice, not into the world.
+
+**Told slides** (a picture that stays, and sentences that say what happens in it; D108):
+
+```jsonc
+"pictures": [ { "name": "fall", "board": { "form": "ways", "items": [ { "id": "drop", "place": "situation", "text": "…" }, … ] } } ],
+"slides": [ { "name": "falling", "picture": "fall",            // or right here: { "board": { … } }
+  "says": [
+    { "text": "We let a stone and a feather fall.", "show": ["drop"] },
+    { "text": "So do heavy things fall faster?", "show": ["guess"] },
+    { "text": "We take away the air.", "show": ["vacuum"], "back": ["guess"] },
+    { "text": "Both arrive at the same moment.", "hide": ["guess"], "highlight": ["both"] },
+    { "text": "Without air, everything falls equally fast.", "above": true } ] } ]
+```
+
+- `show`, `hide`, `back`, `highlight` and the names (`item`, `item/element`, `l:link`) are those of every board that is built up; what they mean stands once, in the head of `pages/motion/scene/scheme/standing.ts`. What no sentence names comes with the last sentence that shows something.
+- `above`: the sentence is lifted into the picture, `true` to the end of the slide, a number (1 to 99) for so many sentences, itself counted. It works without a picture, too.
+- `picture` is the name of one of the tower's `pictures` or a board of its own. Structure only, never a position. Slides one after another that name the same picture go on in it: their sentences are one list. A short name means the own picture first, then that of the layer beneath.
+- `says` is one value: a document that names it gives all sentences. `says: null` with a `text` makes an ordinary slide of it again. `text` beside `says` is refused, because the words stand only once; `drawing` beside `picture`, too.
+- Stored beside `says` is a `text` made from it (`content/says.ts`): the board as it is at the end, then every sentence once. Search, print, the copy for assistants and an older app read that one. The export leaves it out.
+- Errors: a name that is not in the picture, something shown without a picture, a picture that does not exist or cannot be drawn. Warnings: something no sentence names, something hidden that was not there, more than 3 things with one sentence, more than 140 characters, more gone than left at the end. Each with the slide, the number of the sentence and its first words.
+- If the base changes a picture and a sentence of the layer above names a thing that is gone, the sentence is still said, the thing is passed over, and the next import of that slide says it as an error.
 
 Checked over the whole stack before anything is saved: circles in prerequisites and in covers, missing targets, groups without an
 independent question, incomplete entrances (no slides at all; no entrance), towers without a group, share outside 1 to 100, mistakes that

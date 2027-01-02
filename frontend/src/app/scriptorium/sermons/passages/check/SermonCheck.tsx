@@ -34,6 +34,7 @@ import { trailTo } from '../walk';
 import { boardFits, heardWrites, namedBy, passageWrites, pieceWrites, subjectsFit, subjectsWrites, baseWrites, type Written } from './checkAnswers';
 import { CHECK_STEPS, sermonCheck, sheetOf, type CheckStep, type ListenPoint, type MinePoint, type SermonCheck as Asked, type Sheet } from './checkModel';
 import { sendWithBack, writtenBases } from './send';
+import { afterIt, markOf, markWrites } from './standing';
 import './check.css';
 
 type Send = (parts: readonly Written<LibraryStore>[]) => Promise<boolean>;
@@ -105,7 +106,7 @@ export default function SermonCheck({ desk, sermon, rest, restLeft, next: onward
         {step === null && <p className="sc-done" role="status">{later.size > 0 ? t('sermonCheck.laterLeft', { count: later.size }) : t('sermonCheck.done')}</p>}
         {step === null && onward !== null && <p><a className="wk-btn" href={onward} data-check-next="">{t('sermonCheck.nextSermon')}</a></p>}
         {step === 'subjects' && base !== null && <Subjects asked={asked} base={base} onFits={() => on(subjectsFit(asked, text, mine, bases))} onChange={rename} />}
-        {step === 'board' && base !== null && <Board asked={asked} base={base} said={said} delivery={pb.delivery?.id ?? null} onFits={() => on(boardFits(asked, text, deliveries, mine, bases))} />}
+        {step === 'board' && base !== null && <Board asked={asked} base={base} said={said} delivery={pb.delivery?.id ?? null} sheet={deliveries.find((d) => d.entry.id === pb.delivery?.id)} stores={mine} send={on} onFits={() => on(boardFits(asked, text, deliveries, mine, bases))} />}
         {step === 'listen' && point === undefined && <p className="sc-done">{t('sermonCheck.nothing')}</p>}
         {step === 'listen' && point !== undefined && (
           <Listen key={point.key} point={point} n={asked.listen.indexOf(point) + 1} count={asked.listen.length} sheet={deliveries.find((d) => d.entry.id === point.delivery)!} base={base} dataOf={dataOf} player={pb.player}
@@ -175,7 +176,7 @@ const New = () => { const t = useT(); return <span className="ui-tag">{t('sermon
 
 /* -- 2 ------------------------------------------------------------------------------------------------------------------------------------- */
 
-function Board({ asked, base, said, delivery, onFits }: { asked: Asked; base: BoardBase; said: ReturnType<typeof useSaid>; delivery: string | null; onFits: () => Promise<boolean> }) {
+function Board({ asked, base, said, delivery, sheet, stores, send, onFits }: { asked: Asked; base: BoardBase; said: ReturnType<typeof useSaid>; delivery: string | null; /** The delivery that is open. */ sheet: Sheet | undefined; stores: readonly LibraryStore[]; send: Send; onFits: () => Promise<boolean> }) {
   const t = useT();
   const roots = asked.roots.length > 0 ? asked.roots : asked.boards.slice(0, 1);
   const [trail, setTrail] = useState<BoardPlaceProps['trail'] | null>(null);
@@ -184,12 +185,14 @@ function Board({ asked, base, said, delivery, onFits }: { asked: Asked; base: Bo
   const [busy, setBusy] = useState(false);
   const change = useChange(base, said);
   const at = trail ?? (roots[0] === undefined ? null : [{ board: roots[0] }]);
+  const passages0 = (delivery === null ? undefined : said?.get(delivery)?.passages) ?? [];
+  const beside: BoardPlaceProps['change'] = (board, item) => <>{sheet !== undefined && passages0.length > 0 && <Stays key={`${board} ${item}`} base={base} passages={passages0} sheet={sheet} stores={stores} board={board} item={item} send={send} />}{change?.(board, item)}</>;
   const { boards, cards, passages } = asked.news;
   return (
     <section className="sc-body">
       <h4>{t('sermonCheck.board.title')}</h4>
       {roots.length > 1 && <p className="bd-chips">{roots.map((id) => <button key={id} type="button" className="ui-tag" aria-pressed={at?.[0]?.board === id} onClick={() => { setTrail([{ board: id }]); setMark(null); }}>{base.world.board(id)?.name}</button>)}</p>}
-      {at !== null && <BoardPlace world={base.world} said={said} here={delivery} trail={at} onTrail={(next, by, item) => { setMark(item ?? null); setTrail(by === 'jump' ? trailTo(at, next[next.length - 1]!.board, roots, base.world.board) : next); }} mark={mark} small {...(change === undefined ? {} : { change })} />}
+      {at !== null && <BoardPlace world={base.world} said={said} here={delivery} trail={at} onTrail={(next, by, item) => { setMark(item ?? null); setTrail(by === 'jump' ? trailTo(at, next[next.length - 1]!.board, roots, base.world.board) : next); }} mark={mark} small change={beside} />}
       <p className="bd-muted">{t('sermonCheck.board.news', { boards: t('sermonCheck.board.boards', { count: boards.length }), cards: t('sermonCheck.board.cards', { count: cards.length }), passages: t('sermonCheck.board.passages', { count: passages }) })}</p>
       {hint && <p role="status">{t('sermonCheck.board.hint')}</p>}
       <p className="sc-answers">
@@ -197,6 +200,30 @@ function Board({ asked, base, said, delivery, onFits }: { asked: Asked; base: Bo
         {change !== undefined && <button type="button" className="wk-btn wk-btn-quiet" aria-pressed={hint} onClick={() => setHint(!hint)} data-check-change="">{t('sermonCheck.change')}</button>}
       </p>
     </section>
+  );
+}
+
+/** What becomes of a thing once it has been spoken of: it stays, stands back or goes, and from which passage on. Each choice is saved at once. */
+function Stays({ base, passages, sheet, stores, board, item, send }: { base: BoardBase; passages: readonly SaidPassage[]; sheet: Sheet; stores: readonly LibraryStore[]; board: string; item: string; send: Send }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const at = thingAt(base.world, board, item)?.at;
+  if (at === undefined) return null;
+  const now = markOf(passages, at);
+  const put = (to: typeof now) => { setBusy(true); void send(markWrites(sheet, stores, at, now, to, base.moves)).finally(() => setBusy(false)); };
+  const first = now?.passage ?? afterIt(passages, at, base.world.board);
+  return (
+    <div className="sc-stays" data-check-stays={now?.how ?? 'there'}>
+      <p className="bd-muted">{t('sermonCheck.stays.title')}</p>
+      <Segment now={now?.how ?? 'there'} busy={busy} options={(['there', 'back', 'gone'] as const).map((value) => ({ value, label: t(`sermonCheck.stays.${value}`) }))} onPick={(how) => { if (how === 'there') put(null); else if (first !== null) put({ passage: first, how }); }} />
+      {now !== null && (
+        <label className="sc-move"><span>{t('sermonCheck.stays.from')}</span>
+          <select value={now.passage} disabled={busy} onChange={(e) => put({ passage: e.target.value, how: now.how })}>
+            {passages.map((p) => <option key={p.id} value={p.id}>{timeText(Math.floor(p.from))} {(p.own || p.caption || p.quote).slice(0, 48)}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
   );
 }
 

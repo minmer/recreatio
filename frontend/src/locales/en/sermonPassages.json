@@ -21,6 +21,10 @@
     "unreachable": "“{title}”: the board “{board}” cannot be reached from the main board “{main}”. Put it there as a child, or under one of its children.",
     "boardsMany": "“{title}”: {count} boards in one sermon; more than {max} are hard to follow.",
     "changesMany": "“{title}”: {count} changes of board, on average one every {every} s. Fewer are calmer: at most one every {least} s. A mark on the board that is already open is often enough.",
+    "hideNothing": "“{title}”, passage \"{id}\": \"hide\" and \"back\" need an item of the board {board} (\"@…#item\"); without it nothing happens.",
+    "hiddenSoon": "“{title}”, board “{board}”: hidden and spoken of again within {least} s: {list}. Let it stand (\"back\" at most).",
+    "hiddenMain": "“{title}”, board “{board}”: hidden although it carries the board: {list}. Whoever looks forgets what it was about; \"back\" instead.",
+    "hiddenMost": "“{title}”, board “{board}”: at the end {count} of {all} things are hidden. The last picture should be what stays.",
     "shortStay": "“{title}”: the sermon stays less than {least} s on these boards: {list}. Mark the thing on the board before instead."
   },
   "times": {

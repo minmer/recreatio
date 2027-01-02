@@ -186,7 +186,7 @@ export class Changes {
     const language = world.language;
     const place = (c: TowerContent, n: number): string => (c.slides.some((s) => s.n === n) ? '' : `e${c.entrances.find((e) => e.slides.some((s) => s.n === n))?.n ?? ''}b${c.bridges.find((b) => b.slides.some((s) => s.n === n))?.n ?? ''}`);
     const lists: [ThingKind, string, readonly Item[], readonly Item[], (x: Item, y: Item) => string[]][] = [
-      ['slide', 'slides', allSlides(was), allSlides(now), (x, y) => [...differ(x as Slide, y as Slide, (x as Slide).says === undefined && (y as Slide).says === undefined ? ['text', 'drawing', 'image', 'groups', 'picture'] : ['says', 'drawing', 'image', 'groups', 'picture']), ...(place(was, x.n) === place(now, y.n) ? [] : ['place'])]],
+      ['slide', 'slides', allSlides(was), allSlides(now), (x, y) => [...differ(x as Slide, y as Slide, (y as Slide).says === undefined ? ['text', 'says', 'drawing', 'image', 'groups', 'picture'] : ['says', 'drawing', 'image', 'groups', 'picture']), ...(place(was, x.n) === place(now, y.n) ? [] : ['place'])]],
       ['entrance', 'entrances', was.entrances, now.entrances, (x, y) => differ(x as EntranceContent, y as EntranceContent, ['title', 'needs'])],
       ['group', 'groups', was.groups, now.groups, (x, y) => differ(x as Item & { title: Words }, y as Item & { title: Words }, ['title'])],
       ['question', 'questions', was.questions, now.questions, (x, y) => differ(x as QuestionContent, y as QuestionContent, ['direct', 'covers', 'ask', 'mistakes']).map((f) => (f === 'direct' ? 'groups' : f))],

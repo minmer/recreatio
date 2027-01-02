@@ -105,6 +105,8 @@
     "weightTwice": "{where}: „weight“: „main“ steht bei {list}. Nur eines kann am meisten wiegen."
   },
   "ui": {
+    "build": "Nach und nach",
+    "buildTip": "Die Tafel wächst mit dem, was gesagt wird; aus: alles steht von Anfang an da. Taste B",
     "whole": "Ganze Zeichnung",
     "never": "hier nicht gesagt",
     "opens": "Eingabetaste öffnet es",

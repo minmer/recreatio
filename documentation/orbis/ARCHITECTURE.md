@@ -22,7 +22,7 @@ in [DECISIONS.md](DECISIONS.md); what is done in [STATUS.md](STATUS.md). What wa
 ```
 frontend/src/app/orbis/
   core/            pure: the rules (types, ids, curves, correctness, covers, graph, knowing, wins, choose, tree)
-  content/         pure: what is stored (content.ts), one tower/region read tolerant, names ↔ ids
+  content/         pure: what is stored (content.ts), one tower/region read tolerant, names ↔ ids, slides that are told (says.ts)
   world/           pure: the stack of layers merged into what a learner sees (stack.ts), problems of a stack
   place/           pure: land for regions, places for towers
   import/          pure: formats (json tree), plan (document + present state → new state, changes, faults), export, transfer
@@ -157,7 +157,7 @@ gives the same result.
 ## 8. Formats
 
 `recreatio/orbis-world`, `recreatio/orbis-region`, `recreatio/orbis-tower`, `recreatio/orbis-filter`. Shared head: `format`, `version`, `part`, `collection`,
-`state`. JSON uses names, never numbers: tower `inertia`, group `inertia/law`, in another layer `physics:inertia/law`. Shares and
+`state`. A slide that is told (`content/says.ts`, checked by `import/told.ts`, its face `ui/learn/ToldFace.tsx`) keeps its words in `says`; its `text` is made from them (D108). What stands in its picture at a sentence is computed by the drawing of the boards (`pages/motion/scene/scheme/standing.ts`), never here. JSON uses names, never numbers: tower `inertia`, group `inertia/law`, in another layer `physics:inertia/law`. Shares and
 losses are percent in JSON, 0 to 1 inside. Fields that are not named stay; deleting stands under `remove`. Computed values never appear.
 
 One source for description, example, guide, MCP list and `check_import`, as for every other format (`core/jsonTree.ts`,
@@ -165,7 +165,7 @@ One source for description, example, guide, MCP list and `check_import`, as for 
 
 ## 9. Checks
 
-`app-orbis-core-check` (rules), `-curves-check` (2,000 random groups), `-import-check`, `-stack-check`, `-place-check`,
+`app-orbis-core-check` (rules), `-curves-check` (2,000 random groups), `-import-check`, `-told-check` (slides that are told; pictures and measures: `scripts/orbis-told-look.mjs`), `-stack-check`, `-place-check`,
 `-store-check` (seals, all or nothing, with a service made up in memory), `-session-check` (a learner from opening to closing, several
 devices), `-open-check` (a visit, signing in during it, personal links, closed worlds, the keys of a class), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
 `-filters-check` (random worlds and choices against a slow calculation of its own), `-filter-import-check`, `-choice-check` (four learners, two devices, an older

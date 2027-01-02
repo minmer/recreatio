@@ -47,7 +47,21 @@ try {
     await api.size(w, h, w < 700); await api.open(`at=${at}${w > 1000 ? '&wide=1' : ''}`, 200);
     await api.until("document.querySelector('.sch-texts [data-id]') !== null", 8000); await api.sleep(1300);
     await api.shot(join(shots, `${file}.png`));
-    if (at === 3) console.log(name, await api.eval("[...new Set([...document.querySelectorAll('.sch-stage [data-id]')].map((e) => e.dataset.id))].join(' ')"), await api.eval("JSON.stringify([...document.querySelectorAll('.orl-told-picture, .orl-told-words, .orl-step, li.is-now')].map((e) => { const r = e.getBoundingClientRect(); return [e.className, r.y | 0, r.height | 0]; }))"));
+  }
+  /* Measured while walking: picture and sentence are whole at every sentence, and nothing that stands there has moved. */
+  const LOOK = `(() => {
+    const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }, within = (a, b) => a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[2] <= b[2] + 1 && a[3] <= b[3] + 1;
+    const q = (s) => document.querySelector(s), view = [0, 0, innerWidth, innerHeight], picture = r(q('.orl-told-picture')), words = r(q('.orl-told-words')), board = r(q('.orl-told-board'));
+    const texts = [...document.querySelectorAll('.sch-texts [data-id]')].map((e) => [e.dataset.id, r(e)]);
+    return JSON.stringify({ still: [picture, words, texts], whole: [within(picture, view), within(words, view), within(r(q('li.is-now')), words), texts.every(([, b]) => within(b, board)), [...document.querySelectorAll('.orl-told-law')].every((e) => within(r(e), picture))] });
+  })()`;
+  for (const [name, w, h] of views) {
+    await api.size(w, h, w < 700); await api.open(`at=0${w > 1000 ? '&wide=1' : ''}`, 200);
+    await api.until("document.querySelector('.sch-texts [data-id]') !== null", 8000); await api.sleep(1200);
+    const seen = [];
+    for (let at = 0; at < 7; at += 1) { seen.push(JSON.parse(await api.eval(LOOK))); await api.eval("document.getElementById('next').click()"); await api.sleep(700); }
+    const moved = seen.filter((x) => JSON.stringify(x.still) !== JSON.stringify(seen[0].still)).length, cut = seen.map((x, at) => [at + 1, x.whole]).filter(([, x]) => x.includes(false));
+    console.log(`${moved === 0 && cut.length === 0 ? 'ok  ' : 'FAIL'} ${name} ${w} x ${h}: ${moved} of 7 moved, not whole: ${JSON.stringify(cut)}`);
   }
   const bad = [...new Set(api.problems)]; console.log(bad.length === 0 ? 'no errors in the page' : bad.join('\n').slice(0, 1500));
 } finally { await api.close(); }

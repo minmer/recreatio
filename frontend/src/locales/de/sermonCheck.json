@@ -30,6 +30,13 @@
     "isSide": "Nebenthema",
     "add": "Eine Frage hinzufügen"
   },
+  "stays": {
+    "title": "Nachdem davon gesprochen wurde",
+    "there": "Bleibt",
+    "back": "Tritt zurück",
+    "gone": "Geht",
+    "from": "Ab"
+  },
   "board": {
     "title": "Geht deine Predigt so?",
     "news": "Neu: {boards}, {cards}, {passages}.",

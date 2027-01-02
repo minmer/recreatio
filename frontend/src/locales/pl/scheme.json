@@ -105,6 +105,8 @@
     "weightTwice": "{where}: „weight”: „main” stoi przy {list}. Tylko jedna rzecz może ważyć najwięcej."
   },
   "ui": {
+    "build": "Po kolei",
+    "buildTip": "Tablica rośnie razem z tym, co mówione; wyłączone: od początku widać całość. Klawisz B",
     "whole": "Cały rysunek",
     "never": "tu nie powiedziane",
     "opens": "Enter otwiera",

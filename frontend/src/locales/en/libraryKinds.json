@@ -2538,6 +2538,14 @@
       "label": "Connection",
       "says": "The id of the connection on this board"
     },
+    "back": {
+      "label": "Stands back from here",
+      "says": "Seldom: what has done its work but one may look back to, from this passage on quiet and still readable: \"@…#item\" as in \"on\""
+    },
+    "hide": {
+      "label": "Gone from here",
+      "says": "The exception: what was only a help and would now be in the way (an example, a refuted objection, a first wrong picture). In doubt \"back\". Spoken of again, it comes back to its place: \"@…#item\" as in \"on\""
+    },
     "caption": {
       "label": "Caption",
       "says": "A few words shown while it is said"

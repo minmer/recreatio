@@ -367,7 +367,10 @@ A template may hold others: a table cell a chain, a word a branch, a pole a list
 
 **How**
 
-- **Nothing moves when a board arrives:** the whole structure stands there. A form moves **once, when its element is spoken of for the first time**, and only this element with its connection. Later it is only marked. On a board without a sermon the button "Show the movement" plays it once in the order of reading.
+- **A board grows while somebody explains it.** When it arrives, its bones stand there: the title and what one needs to know what is being built (names of rows and columns, both ends of a scale, the heads of two lanes). An element comes **once, when it is spoken of for the first time**, in the way of its form; a connection comes when both its ends are there. Later the element is only marked. The layout is that of the whole board from the beginning, so nothing that is there ever moves. What no step names comes with the last one. You write nothing for this on the board; the order comes from the explanation (in a sermon: from its passages).
+- **So a board must make sense halfway.** Put the thing the others hang on early in the order of reading, and do not let an element need one that comes after it.
+- **Hiding is the exception:** only a help that would now be in the way. In doubt an element stands back, quiet and readable. At the end the board shows what one should keep.
+- On a board without a sermon the button "Show the movement" plays it once in the order of reading.
 - **From one board to another takes a second and a half per level.** In studies one second per stage was better than half of one, and viewers preferred the calmer version. **[R10]** Small things (a hover) 100 to 200 ms. **[R11]** The camera keeps rule W1.
 - **Going in is coming nearer, going out is stepping back.** The thing we go into is marked; then it travels and becomes the title, the rest moves away from it, and the new comes out of it. The name of the parent becomes the small way back above. Many stages made people worse **[R10]**, so there are no others.
 - People can follow only about four to six independent things. **[R10]** So siblings travel **as one group**, with the same direction and speed.

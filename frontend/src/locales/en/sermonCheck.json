@@ -30,6 +30,13 @@
     "isSide": "Side",
     "add": "Add a question"
   },
+  "stays": {
+    "title": "After it was spoken of",
+    "there": "Stays",
+    "back": "Stands back",
+    "gone": "Goes",
+    "from": "From"
+  },
   "board": {
     "title": "Is this the way your sermon goes?",
     "news": "New: {boards}, {cards}, {passages}.",

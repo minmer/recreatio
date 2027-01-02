@@ -32,6 +32,13 @@
     "isSide": "Poboczny",
     "add": "Dodaj pytanie"
   },
+  "stays": {
+    "title": "Gdy już była o tym mowa",
+    "there": "Zostaje",
+    "back": "Staje w cieniu",
+    "gone": "Znika",
+    "from": "Od"
+  },
   "board": {
     "title": "Czy tak idzie twoje kazanie?",
     "news": "Nowe: {boards}, {cards}, {passages}.",

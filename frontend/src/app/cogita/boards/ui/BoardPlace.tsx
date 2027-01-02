@@ -49,6 +49,8 @@ export interface BoardPlaceProps {
   readonly state?: SchemeState;
   readonly focus?: readonly string[] | null;
   readonly onRoam?: (roamed: boolean) => void;
+  /** Another number: the view goes back to the whole board. */
+  readonly home?: number;
   readonly play?: (pieces: readonly PlayedPiece[]) => void;
   readonly ways?: BoardWays;
   /** The places of what is pointed at, in the open delivery (for its timeline). */
@@ -152,7 +154,7 @@ export function BoardPlace(p: BoardPlaceProps) {
       <div className={`bd-main${thing === null ? '' : ' has-box'}`}>
         <div className="bd-stage">
           <SchemeStage scheme={scheme} book={world.book} purpose={small ? 'check' : 'show'} showing={plays ? showing : 0} onShown={() => setShowing(0)} {...(back2 === undefined ? {} : { back: back2 })} {...(p.state === undefined ? {} : { state: p.state })} focus={focus} onOpen={openItem} onPick={(id) => { if (id.startsWith('l:')) return; setPicked(id); setBox('item'); }}
-            tip={tip} onNear={near} picked={box === 'board' ? null : picked} onBack={() => { back(); }} label={board.name} {...(p.onRoam === undefined ? {} : { onRoam: p.onRoam })} />
+            tip={tip} onNear={near} picked={box === 'board' ? null : picked} onBack={() => { back(); }} label={board.name} {...(p.home === undefined ? {} : { home: p.home })} {...(p.onRoam === undefined ? {} : { onRoam: p.onRoam })} />
         </div>
         {thing !== null && (
           <CardBox world={world} said={said} here={here} thing={thing} shownOn={at} onClose={() => { setBox(null); setPicked(null); }} onGo={goTo} {...(p.play === undefined ? {} : { play: p.play })} {...(ways === undefined ? {} : { ways })}

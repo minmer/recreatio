@@ -533,6 +533,19 @@ stand once in the base ([COGITA.md](COGITA.md) "Boards"); here lies only what wa
   line shows all passages. „Only what was said here" leaves out what this sermon did not touch. Tapping an element shows its
   places in every sermon. With the choice "Animacje" reduced or off nothing travels, so there are no stations on the way either: the
   next board stands there at once, on all three clocks.
+- **The board grows with the sermon** (2027-01-02, `passages/growth.ts`). The passages are the steps of the list that
+  [COGITA.md](COGITA.md) "A board that is built up" describes: at the beginning only the bones of a board are there, each passage
+  brings what it speaks of (`on`, `links`), and with the last one the whole board stands. On a small picture of a board the same holds.
+  Nobody has to write anything for it: the order of the passages is the order in which the board grows. Two fields of a passage for what
+  should not stay: `back` (stands back from here, still readable) and `hide` (gone from here, its place stays empty; the exception).
+  Both name only exactly this thing; the same card on another board stays. All three clocks and a jump show the same picture. An
+  unknown name in them is an error like in `on`; everything else the import only advises: hidden and spoken of again within 45 s,
+  hidden although it carries the board, more hidden than stays. In the check (`check/standing.ts`) the author taps a thing of the
+  board and chooses Stays / Stands back / Goes, and from which passage.
+- **The switch and the speed.** "Build up" (key B) is on by default and one setting of the device; off, every board stands there whole
+  from the beginning. Beside it the speed (1×, 1.25×, 1.5×, 2×; `cogita/media/rate.ts`, `SpeedButton.tsx`): one button, one setting,
+  the same in the walk and beside the player of the sermon's page; the pitch of the voice is kept. The walk is planned for the
+  speed that is heard, so the shortest stay and the movements keep their real time.
 - **Places one after another** (`PieceBar.tsx`): „Hear the answer" on the page of a question plays the core passages and what they
   need, across sermons, names date and occasion, marks every jump and shows the context note of what is heard.
 - **Everything imported is a proposal.** The check (`kazania/sprawdz/<text>`, `passages/check/`) is a task of the review queue with
@@ -549,7 +562,7 @@ stand once in the base ([COGITA.md](COGITA.md) "Boards"); here lies only what wa
   that waits for the author's yes is on the page or in what the service hands out.
 - **For an assistant**: `guide-sermon` (from the subtitle file to the import), `guide-boards`, `get_boards`, `get_cues`. Without a connection:
   Describe → „For a chat without a connection" copies or saves both guides with the vocabulary and the map as one Markdown file.
-- Checks: `app-boards-check` (also a made-up sermon of six minutes on the three clocks), `app-boards-walk-check` (the same in a browser, with a recording that has only a clock), `app-boards-guide-check`, `app-boards-scale-check`. Example, all made up:
+- Checks: `app-boards-check` (also a made-up sermon of six minutes on the three clocks), `app-boards-walk-check` (the same in a browser, with a recording that has only a clock), `app-boards-build-check` and `app-boards-build-screen-check` (boards that grow, as a rule and as pictures), `app-sermon-speed-check`, `app-boards-guide-check`, `app-boards-scale-check`. Example, all made up:
   `templates/sermons/przyklad-tablice.json` (`example-sermon-boards`).
 
 ## Check a sentence (2026-12-26)

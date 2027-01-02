@@ -56,6 +56,8 @@
 /* the walk of a sermon */
 .bd-walk { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .bd-under { display: grid; gap: var(--wk-space-2); min-width: 0; }
+/* on a phone the two switches stand in the first line, always in sight */
+@media (max-width: 30rem) { .bd-controls > :is([data-walk-read], [data-walk-listen], .wk-check, [data-walk-back], .bd-muted) { order: 1; } }
 /* the words of the sermon: always in this place, always two lines high */
 .bd-said { --bd-said-lines: 2; margin: 0; height: calc(var(--bd-said-lines) * 1.4em); line-height: 1.4; font-size: var(--wk-text-lg); text-align: center; text-wrap: balance; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--bd-said-lines); }
 .is-large .bd-said { font-size: clamp(1.2rem, 2.2vw, 2rem); }

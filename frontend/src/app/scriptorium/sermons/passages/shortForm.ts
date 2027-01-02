@@ -15,9 +15,9 @@ function lists(d: Obj): Obj {
   const out: Obj = { ...d };
   if (Array.isArray(d.passages)) {
     out.passages = d.passages.map((p) => {
-      if (!isObj(p) || (p.on === undefined && p.links === undefined && p.issues === undefined)) return p;
+      if (!isObj(p) || (p.on === undefined && p.links === undefined && p.issues === undefined && p.hide === undefined && p.back === undefined)) return p;
       const next: Obj = { ...p };
-      if (p.on !== undefined) next.on = full(p.on, pointing('item'));
+      for (const k of ['on', 'hide', 'back']) if (p[k] !== undefined) next[k] = full(p[k], pointing('item'));
       if (p.links !== undefined) next.links = full(p.links, pointing('link'));
       if (p.issues !== undefined) next.issues = full(p.issues, (issue) => ({ issue, role: 'core' }));
       return next;

@@ -105,6 +105,8 @@
     "weightTwice": "{where}: \"weight\": \"main\" stands on {list}. Only one thing can weigh most."
   },
   "ui": {
+    "build": "Build up",
+    "buildTip": "The board grows with what is said; off: all of it stands there from the beginning. Key B",
     "whole": "Whole drawing",
     "never": "not said here",
     "opens": "Enter opens it",

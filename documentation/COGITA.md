@@ -1387,7 +1387,7 @@ These run in the renderer (`map3d/m3Anim.ts`), not in CSS. The simple 2D picture
 | **W9 The centre fills up** | a tower is won | the water in the basin of the region rises to the share of won towers | 800 ms, once, after W6. No waves |
 | **W10 Something is finished** (the owner's change, 2026-12-26: "a small firework … to show the victory") | a tower is conquered or a part of the way is done, and the map is seen again | twelve small dots fly apart once from where the thing stands on the map and fade (`ui/Burst.tsx`, `.mo-burst`; on the map `worldmap/Firework.tsx`). Also in a laboratory, around the ✓ of a finished task (`worksheet/bench/DoneRise.tsx`) | 700 ms, once per thing, never over the arena or a running part. Reduced, off: none |
 | **W11 A thing travels** (boards, 2026-12-28) | a board opens out of another, closes, or changes its form | what is the same on both sides moves from its small place to its large one and grows, word by word where its lines break differently; the rest leaves first and moves as one, nearer or farther; the new comes last and never over a word that travels; lines stay attached | 1500 ms; can be interrupted, goes on from where it is. Reduced: 240 ms fading. Off: at once |
-| **W12 A form moves** (boards, 2026-12-28) | one of its things is spoken of for the first time | what the form says in `templates.json` (`movement`, `scheme/moves.ts`): a connection grows, partners light up together, the usual is struck out, a point slides to its place, a layer rises … Only this thing and its connection; everything comes to rest where it stood. Later mentions only underline it | once, 400 to 1500 ms, never longer than the passage, no loop, no bouncing. Reduced, off: it is only marked |
+| **W12 A form moves** (boards, 2026-12-28) | one of its things is spoken of for the first time | what the form says in `templates.json` (`movement`, `scheme/moves.ts`): a connection grows, partners light up together, the usual is struck out, a point slides to its place, a layer rises … Only this thing and its connection; everything comes to rest where it stood. Where a board is built up ("A board that is built up", 2027-01-02) the thing comes with this movement: it fades in at its place (420 ms), several one group after another in reading order, at least 350 ms apart; what is hidden fades out (320 ms). Nothing comes while the picture still travels. Later mentions only underline it | once, 400 to 1500 ms, never longer than the passage, no loop, no bouncing. Reduced, off: it is only marked |
 | **W13 A resident goes to what he needs** (Orbis as a town, 2027-01-02, the owner: "the persons are going to their dependencies, but only to the dependencies that are also bolded") | somebody lives in a won house, its tower needs others, and some of those stand too | the resident walks along the lanes from his door to the doors of those houses, one after the other, and home; nowhere else. Who has nowhere to go is not seen. A cart drives between two markets whose quarters need each other (`orbis/ui/town/life.ts`) | at walking pace, only when one is near enough to see it; where somebody is depends on the clock alone. Reduced, off: everybody stands |
 
 **The way goes on by itself** (owner, 2026-12-26). When a step of a running way ends, the map shows what was done with W10 (1.7 s, a tower 2.8 s), then where it goes (the next step is picked in the strip and on the map, 1.8 s), and then the step starts. "Go to the step" starts it at once; "Stay on the map" or any other touch, key or wheel stops it for this time. A step left in the middle never goes on by itself. Paths open as stories; conquests and repetitions open in the arena, without an end page in between (`WorldLandscape`, `NextView` `leg`).
@@ -3145,8 +3145,82 @@ sermons ([SCRIPTORIUM.md](SCRIPTORIUM.md) "A sermon walks through its boards"), 
   `templates.json`, `relations.json` and the forms an import added; the words and samples stand in `locales/*/boardLanguage.json`, so
   **a new built-in form needs its `fits` and `sample` in three languages** (the check says so).
 - **Checks**: `app-boards-structure-check` (every form, five screens: the same order, neighbours, connections, sizes and entrances, read back
-  from the finished picture), `app-boards-language-check` (the page and every movement, in a browser), `app-boards-walk-check` (a sermon on its three clocks, in a browser), `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check` (300 deliveries, 3 000 cards, 600 boards: every
+  from the finished picture), `app-boards-language-check` (the page and every movement, in a browser), `app-boards-walk-check` (a sermon on its three clocks, in a browser), `app-boards-build-check` and `app-boards-build-screen-check` (a board that is built up: every form, without a sermon), `app-boards-check`, `app-boards-guide-check`, `app-boards-scale-check` (300 deliveries, 3 000 cards, 600 boards: every
   step below 60 ms in Node), `app-scheme-drawing-check`; pictures: `app-scheme-pictures`.
+
+### A board that is built up (2027-01-02)
+
+A board can grow with what is said about it: things come, stand back, go, come again. It is one ability of the drawing. A sermon
+uses it with the passages of its recording; an explanation with its sentences, a slide or a lesson can use it the same way. The
+drawing knows nothing of any of them.
+
+**The four words of a step.** An explanation is a list of steps; each may name things of the board:
+
+| In a step | Means |
+|---|---|
+| `"show": [...]` | from this step on the thing is there |
+| `"highlight": [...]` | it is meant in this step: underlined, and if it was not there yet it comes |
+| `"back": [...]` | from here on it stands back: quiet, still readable |
+| `"hide": [...]` | from here on it is gone, its place stays empty; its connections go with it. Shown again, it comes back to the same place |
+
+**How a thing is named**: `"item"`, by its `id` on this board; `"item/element"`, an element of the small board drawn inside the item;
+`"l:link"`, a connection by its `id`; `"l:item/link"`, a connection inside an item. A name the board does not have is passed over.
+
+**What nobody has to write**
+
+- *The bones* stand there from the beginning: the title, and what one needs to know what is being built (names of rows and columns,
+  both ends of a scale or of the axes of a field, the two heads of parallel lanes, "today" on a line of time). They are data of the
+  form: `bones` in `templates.json`. A board explains itself with its bones alone, without frames, dots or shadows for what will come.
+- *An item* comes with the first of its elements that is named; the elements nobody names come with it, or with the last one that is named.
+- *A connection* that is named comes in its step and brings both its ends; one that is not comes as soon as both ends are there.
+- *Everything no step names* comes with the last step that shows something. At the end the whole board stands there, except what was
+  hidden on purpose. A board no step names anything of is simply there.
+
+**What always holds.** What is seen is a function of the list and the number of the step: forwards, backwards and after a jump the same.
+The layout is that of the whole board: nothing moves, and the view never goes closer to the part that is already there. In doubt a thing
+stands back; hiding is the exception, for what would be wrong or in the way later on.
+
+**A small example.** The board `house` has the form `chain` with the items `ground`, `walls`, `roof`, `scaffold` and the link `bear`
+from `walls` to `roof`:
+
+```json
+[
+  { "show": ["ground"] },
+  { "show": ["scaffold"], "highlight": ["walls"] },
+  { "highlight": ["l:bear"] },
+  { "back": ["ground"], "hide": ["scaffold"] }
+]
+```
+
+| | ground | walls | roof | scaffold | bear |
+|---|---|---|---|---|---|
+| before | | | | | |
+| step 1 | there | | | | |
+| step 2 | there | **meant** | | there | |
+| step 3 | there | there | there (the link brings it) | there | **meant** |
+| step 4 | stands back | there | there | gone | there |
+
+**In code** (`pages/motion/scene/scheme/`). The rule is `standing.ts` (pure), what it means for lines and words `presence.ts` (pure):
+
+```ts
+const things = thingsOf(scheme, book);                 // once per board
+const { now, stands, comes } = stepState(things, steps, at, ms);   // at: -1 before the first step; ms: how long this step lasts
+<SchemeStage scheme={scheme} book={book} state={on ? { now, stands, comes } : { now }} focus={[...now]} />
+```
+
+`SchemeState.stands` says of each thing whether it is not there yet (`notYet`), stands back (`back`) or is `gone`; what is missing is
+there, and without `stands` the whole board stands there as always. `comes` names what this step brought: it comes one after another
+with the movement of the form (W12), within `ms`. Every other difference (a jump, the switch, going back) is shown at once. To let the
+movement of the form play as well, hand over `first: { key, ids, ms }` for what is meant for the first time. Who looks around by
+themselves sees everything: leave `stands` out then. `home` on the stage (another number) brings the view back. On paper everything is there.
+
+**The switch** is ready as well: `BuildUpButton` and `useBuildUp()` (`BuildUp.tsx`), on by default, one setting of the device for
+everything told along a board; the owner of the keys hands them to `buildKey` (B, or "." of a presenter). The speed of a recording:
+`SpeedButton` and `useRate()` (`cogita/media/`).
+
+**One rule, used in two ways.** The steps of a scene (`pages/motion/scene/steps.ts`) have the same words with the same meaning, and in one step
+`hide` counts more than `show` in both. The one difference: a step of a scene says *everything* that is seen in it (`inStep`), the
+steps of a board *add up* (`standsAt`), because whoever speaks names only what is new.
 
 ### The drawing is a module of its own
 

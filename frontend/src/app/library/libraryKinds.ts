@@ -1028,6 +1028,14 @@ const SPOKEN_ITEM: readonly LibField[] = [
     { key: 'board', label: 'libraryKinds.textBoard.board.label', type: 'ref', to: [], says: 'libraryKinds.textBoard.board.says' },
     { key: 'link', label: 'libraryKinds.spoken.link.label', type: 'line', says: 'libraryKinds.spoken.link.says' }
   ] },
+  { key: 'back', label: 'libraryKinds.spoken.back.label', type: 'items', says: 'libraryKinds.spoken.back.says', item: [
+    { key: 'board', label: 'libraryKinds.textBoard.board.label', type: 'ref', to: [], says: 'libraryKinds.textBoard.board.says' },
+    { key: 'item', label: 'libraryKinds.spoken.item.label', type: 'line', says: 'libraryKinds.spoken.item.says' }
+  ] },
+  { key: 'hide', label: 'libraryKinds.spoken.hide.label', type: 'items', says: 'libraryKinds.spoken.hide.says', item: [
+    { key: 'board', label: 'libraryKinds.textBoard.board.label', type: 'ref', to: [], says: 'libraryKinds.textBoard.board.says' },
+    { key: 'item', label: 'libraryKinds.spoken.item.label', type: 'line', says: 'libraryKinds.spoken.item.says' }
+  ] },
   { key: 'caption', label: 'libraryKinds.spoken.caption.label', type: 'line', says: 'libraryKinds.spoken.caption.says' },
   { key: 'doubt', label: 'libraryKinds.spoken.doubt.label', type: 'line', says: 'libraryKinds.spoken.doubt.says' },
   PROPOSED, BEFORE

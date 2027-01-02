@@ -35,11 +35,11 @@ export function checkTold(slide: string, says: readonly Saying[], before: readon
     const which = { slide, n: i + 1, words: firstWords(s.text) }, touched = new Set<string>();
     for (const how of TOUCHES) for (const thing of s[how] ?? []) {
       touched.add(thing);
-      if (there !== null && !there.has(thing)) say.error(at(i), 'saysThing', { ...which, thing, known: listed([...there]) });
+      if (there !== null && !there.has(thing)) say.error(at(i), 'saysThing', { ...which, item: thing, known: listed([...there]) });
     }
     if (there === null && touched.size > 0) say.error(at(i), 'saysNoPicture', which);
     const was = things === null ? null : standsAt(things, steps, before.length + i - 1);
-    for (const thing of s.hide ?? []) if (there?.has(thing) === true && isEmpty(was?.get(thing))) say.warn(at(i), 'saysHidesEarly', { ...which, thing });
+    for (const thing of s.hide ?? []) if (there?.has(thing) === true && isEmpty(was?.get(thing))) say.warn(at(i), 'saysHidesEarly', { ...which, item: thing });
     if (touched.size > AT_ONCE) say.warn(at(i), 'saysMany', { ...which, count: touched.size, max: AT_ONCE });
     const long = plain(s.text).length; if (long > SENTENCE_MAX) say.warn(at(i), 'saysLong', { ...which, count: long, max: SENTENCE_MAX });
   });

@@ -28,7 +28,7 @@ export function passagesForAi(entries: readonly LibEntry[], added: (id: string) 
       delivery: d.id, key: d.key, sermon: text?.id, title: text === undefined ? '' : str(text.data, 'title'), date: str(d.data, 'date'), occasion: str(d.data, 'occasion'),
       audience: tagsOf(d.data, 'audience').length > 0 ? tagsOf(d.data, 'audience') : text === undefined ? [] : tagsOf(text.data, 'audience'), cues: str(data, 'cues') === '' ? undefined : true,
       boards: boardsOfText(of).map((b) => [now(b.board), b.role]), issues: issuesOfText(of).map((i) => [now(i.issue), i.role]),
-      passages: passages.map((p) => kept({ id: p.id, from: p.from, to: p.to, quote: p.quote.slice(0, 80), on: p.on.map((o) => [o.board, o.item]), links: p.links.map((l) => [l.board, l.link]), kinds: p.kinds, issues: p.issues.map((i) => [i.issue, i.role]), needs: p.needs, own: p.own, state: p.proposed ? 'waits' : undefined }))
+      passages: passages.map((p) => kept({ id: p.id, from: p.from, to: p.to, quote: p.quote.slice(0, 80), on: p.on.map((o) => [o.board, o.item]), links: p.links.map((l) => [l.board, l.link]), hide: p.hide?.map((o) => [o.board, o.item]), back: p.back?.map((o) => [o.board, o.item]), kinds: p.kinds, issues: p.issues.map((i) => [i.issue, i.role]), needs: p.needs, own: p.own, state: p.proposed ? 'waits' : undefined }))
     });
     bytes += JSON.stringify(row).length;
     if (bytes > BYTES) return { rows, cut: true };

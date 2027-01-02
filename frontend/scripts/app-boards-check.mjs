@@ -37,6 +37,9 @@ export * as P from '${app}cogita/boards/proposal';
 export * as T from '${app}cogita/boards/settle';
 export * as J from '${app}cogita/boards/join';
 export * as W from '${app}scriptorium/sermons/passages/walk';
+export * as G from '${app}scriptorium/sermons/passages/growth';
+export * as B from '${app}scriptorium/sermons/passages/check/standing';
+export * as X from '${app}pages/motion/scene/scheme/standing';
 export * as Q from '${app}scriptorium/sermons/passages/passages';
 export * as C from '${app}scriptorium/sermons/passages/cues';
 export * as A from '${app}scriptorium/sermons/passages/settlePieces';
@@ -60,7 +63,7 @@ await build({
   outfile: join(workspace, 'entry.mjs'), define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
 });
 globalThis.BroadcastChannel = undefined;
-const { R, U, S, V, M, P, T, J, W, Q, C, A, H, I, K, L, groupSermons, checkedPatch, checkImport, CogitaLibrary, boardWorld, schemeOf, boardsForAi, passagesForAi, layoutScheme } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+const { G, B, X, R, U, S, V, M, P, T, J, W, Q, C, A, H, I, K, L, groupSermons, checkedPatch, checkImport, CogitaLibrary, boardWorld, schemeOf, boardsForAi, passagesForAi, layoutScheme } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
@@ -388,6 +391,7 @@ const home = place();
     const passages = Q.passagesOf(d.data);
     ok(roots.length === 1, 'one main board');
     for (const rate of [1, 1.25, 1.5, 2]) walked(passages, roots, look.board, text.data.title, rate);
+    for (const rate of [1, 2]) grown(passages, roots, look, text.data.title, rate);
     faster(passages, roots, look.board);
   }
   const main = deskOf(fresh).all().filter((e) => e.kind === 'text' && Q.boardsOfText(e.data).length > 0);
@@ -411,6 +415,13 @@ const home = place();
   eq(names(plan([['home#one', 9], ['A#a1', 4], ['', 4], ['A#a1', 6], ['home#one', 9]]).stops), ['home', 'home>A', 'home>A', 'home>A', 'home'], 'several short ones on the same board are one stay');
   eq(plan([['F#fx', 30]]).stops.map((s) => [W.boardOf(s), s.mark]), [['home', ['f/x']]], 'a block of the board is no board to go to');
   eq(names(W.planWalk(said([['A#a1', 20], ['B#b1', 20]]), ['A', 'B'], see).stops), ['A', 'A>B'], 'without a common board the first one stands in for the home');
+  /* hidden, standing back: only exactly this thing, on its board and in the small picture of it */
+  const list = said([['home#one', 9], ['A#a1', 20], ['home#a', 9], ['home#b', 9], ['home#one', 60]]);
+  list[2].hide = [{ board: 'A', item: 'a1' }]; list[2].back = [{ board: 'home', item: 'one' }]; list[3].hide = [{ board: 'home', item: 'one' }];
+  eq(G.growthOf('home', list, see), [{ show: ['one'] }, { show: ['a/a1'] }, { show: ['a'], back: ['one'], hide: ['a/a1'] }, { show: ['b'], hide: ['one'] }, { show: ['one'] }], 'the passages as the steps of the home');
+  eq(G.growthOf('A', list, see)[2].hide, ['a1'], 'and of the board on which it really stands');
+  eq(G.hideProblems('x', list, see).length, 1, 'hidden and needed again at once: advice');
+  eq(Q.movedRaw({ id: 'p', hide: [{ board: 'old', item: 'i' }] }, { item: (b, i) => ({ board: b === 'old' ? 'new' : b, item: i }) }).hide, [{ board: 'new', item: 'i' }], 'after a joining it points at the new one');
 }
 /** The speed is changed in the middle: at every second the picture stays where it is, no way is cut, every passage is still shown. */
 function faster(passages, roots, look) {
@@ -429,6 +440,24 @@ function faster(passages, roots, look) {
   const long = (list) => list.reduce((n, p) => n + p.to - p.from, 0);
   ok(Math.abs(long(quick) * 2 - long(slow)) < 1e-6, 'without sound a passage is read in half the time at 2×');
   ok(Math.abs(W.sameMoment(slow, quick, (slow[3].from + slow[3].to) / 2) - (quick[3].from + quick[3].to) / 2) < 1e-6, 'and the reading goes on in the same passage');
+}
+/** A board grows with the sermon: what is there at every stop, from the time alone; whole at the end; whoever goes in sees where to. */
+function grown(passages, roots, world, title, rate) {
+  const look = world.board; const plan = W.planWalk(passages, roots, look, rate); const frames = W.walkOf(plan, rate);
+  const boards = [...new Set(frames.flatMap((f) => f.trail.map((s) => s.board)))];
+  for (const id of boards) {
+    const name = `${title} at ${rate}×, ${look(id).name}`; const things = X.thingsOf(schemeOf(look(id), world), world.book); const steps = G.growthOf(id, passages, look);
+    const at = (i, also) => X.standsAt(things, steps, i, also);
+    eq([...at(passages.length - 1).keys()], [], `${name}: at the end everything stands there`);
+    const shown = new Set();
+    passages.forEach((p, i) => {
+      for (const x of steps[i].show ?? []) { shown.add(x); ok(!X.isEmpty(at(i).get(x)), `${name}, ${p.id}: ${x} is there when it is spoken of`); }
+      const stands = at(i); const named = new Set(steps.flatMap((s) => s.show ?? [])); const last = steps.reduce((n, s, k) => (s.show === undefined ? n : k), -1);
+      if (i < last) for (const x of things.all) if (named.has(x) && !x.includes('/') && !things.bones.has(x)) eq(!X.isEmpty(stands.get(x)), [...shown].some((y) => y === x || y.startsWith(`${x}/`) || things.links.some((l) => l.id === y && [l.from, l.to].some((e) => e === x || e.startsWith(`${x}/`)))), `${name}, ${p.id}: ${x} only after it was spoken of`);
+      for (const l of things.links) if (!X.isEmpty(stands.get(l.id))) ok(!X.isEmpty(stands.get(l.from)) && !X.isEmpty(stands.get(l.to)), `${name}, ${p.id}: ${l.id} has both its ends`);
+    });
+  }
+  for (const f of frames.filter((x) => x.going === true)) { const id = W.boardOf(f); const things = X.thingsOf(schemeOf(look(id), world), world.book); const stands = X.standsAt(things, G.growthOf(id, passages, look), f.stop - 1, f.mark); for (const x of f.mark) ok(!X.isEmpty(stands.get(x)), `${title}: ${x} is there before the way into it begins`); }
 }
 /** One sermon on three clocks. Gives the boards it shows, one after the other. `rate`: how fast the recording plays; what moves moves in real seconds. */
 function walked(passages, roots, look, title, rate = 1) {
@@ -466,6 +495,9 @@ function walked(passages, roots, look, title, rate = 1) {
   const first = (entries) => ({ text: entries.find((e) => e.kind === 'text' && e.data.boards?.some((b) => b.board === '@tab/prosba')), said: entries.filter((e) => e.kind === 'delivery')[0] });
   eq((await tell(() => undefined)).texts, [], 'the example gives no advice');
   const cases = {
+    'hidden and needed again': ['hidden and spoken of again within', (e) => { const s = first(e).said.data.passages; s[2].hide = ['@tab/prosba#prosba']; }],
+    'what carries the board is hidden': ['hidden although it carries the board: "prosba"', (e) => { const s = first(e).said.data.passages; s[s.length - 1].hide = ['@tab/prosba#prosba']; }],
+    'more is hidden than stays': ['things are hidden', (e, k) => { const s = first(e).said.data.passages; s[s.length - 1].hide = k.boards.find((b) => b.ref === '@tab/zarzut').items.map((x) => `@tab/zarzut#${x.id}`); }],
     'two main boards': ['names several main boards', (e) => { first(e).text.data.boards[1].role = 'main'; }],
     'no main board': ['names no main board', (e) => { delete first(e).text.data.boards; }],
     'a board out of reach': ['the board “Gdy Bóg milczy” cannot be reached', (e) => { const s = first(e).said.data.passages; s[s.length - 1].on.push({ board: '@tab/gdy-cisza', item: 'cisza' }); }],
@@ -535,6 +567,16 @@ function walked(passages, roots, look, title, rate = 1) {
     for (const m of now.asked.mine) { kinds.add(m.gap ? 'gap' : 'card'); }
   }
   ok(['heard', 'passage', 'gap'].every((k) => kinds.has(k)), `the example shows every kind of question: ${[...kinds]}`);
+  /* what becomes of a thing: written in one passage, moved, taken back; whether the passage waits stays as it is */
+  {
+    const see = look(texts[0]); const sheet = see.deliveries[0]; const passages = see.said.get(sheet.entry.id).passages; const { on: [at] } = passages.find((p) => p.on.length > 0 && !p.on[0].item.includes('/'));
+    const before = copy(real(desk)); const from = B.afterIt(passages, at, see.world.board);
+    ok(from !== null && B.markOf(passages, at) === null, 'nothing is hidden yet');
+    const read = () => look(texts[0]).said.get(sheet.entry.id).passages;
+    await write(B.markWrites(sheet, see.stores, at, null, { passage: from, how: 'gone' }, see.moves)); eq(B.markOf(read(), at), { passage: from, how: 'gone' }, 'it goes');
+    await write(B.markWrites(look(texts[0]).deliveries[0], see.stores, at, B.markOf(read(), at), { passage: passages[passages.length - 1].id, how: 'back' }, see.moves)); eq(B.markOf(read(), at), { passage: passages[passages.length - 1].id, how: 'back' }, 'it stands back instead, from another passage on');
+    await write(B.markWrites(look(texts[0]).deliveries[0], see.stores, at, B.markOf(read(), at), null, see.moves)); eq(real(desk).map((e) => [e.id, e.data]), before.map((e) => [e.id, e.data]), 'it stays: as it was before');
+  }
   /* a gap: only my own words fill it */
   const text = texts.find((x) => look(x).asked.mine.some((m) => m.gap));
   const gap = look(text).asked.mine.find((m) => m.gap);

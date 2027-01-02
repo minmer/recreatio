@@ -154,6 +154,14 @@ export function SchemeStage(props: SchemeStageProps) {
   const state = useMemo((): SchemeState | undefined => (shot === null ? told : { now: new Set([shot.id]), first: { key: `show ${showing} ${shot.n}`, ids: [shot.id], ms: shot.ms } }), [shot, told, showing]);
   const focus = useMemo(() => (shot === null ? meant : [shot.id]), [shot, meant]);
   useLayoutEffect(() => { engine.current?.setState(state ?? {}, motionLevel()); }, [state, laid]);
+  /* on paper everything stands there */
+  useEffect(() => {
+    if (state?.stands === undefined) return undefined;
+    const { stands: _s, comes: _c, ...whole } = state;
+    const before = () => engine.current?.setState(whole, 'off'); const after = () => engine.current?.setState(state, 'off');
+    window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
+    return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
+  }, [state]);
   const focusKey = focus === null ? '' : focus.join('|');
   const homed = useRef(home);
   useLayoutEffect(() => { if (homed.current !== home) { homed.current = home; engine.current?.goHome(motionLevel()); } }, [home]);

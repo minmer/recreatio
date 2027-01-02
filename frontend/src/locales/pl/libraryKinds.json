@@ -2538,6 +2538,14 @@
       "label": "Połączenie",
       "says": "Identyfikator połączenia na tej tablicy"
     },
+    "back": {
+      "label": "Odtąd w cieniu",
+      "says": "Rzadko: to, co zrobiło swoje, ale można jeszcze na to spojrzeć; od tego fragmentu ciche, wciąż czytelne: \"@…#item\" jak w \"on\""
+    },
+    "hide": {
+      "label": "Odtąd znika",
+      "says": "Wyjątek: to, co tylko pomagało i teraz by przeszkadzało (przykład, odparty zarzut, pierwszy błędny obraz). W razie wątpliwości \"back\". Gdy znów jest o tym mowa, wraca na swoje miejsce: \"@…#item\" jak w \"on\""
+    },
     "caption": {
       "label": "Podpis",
       "says": "Kilka słów widocznych w tym czasie"

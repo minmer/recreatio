@@ -6,7 +6,7 @@
  *   errors     a passage without a beginning and an end, or that ends before it begins · outside the recording · an item or a connection
  *              the board does not have
  *   warnings   without a target · the first words do not stand there (with the nearest place) · `needs` nobody finds · an issue that is not
- *              among the issues of the text · too many boards, or one the main board does not lead to (`homeCheck.ts`)
+ *              among the issues of the text · something hidden that is needed soon, carries its board, or too much of it (`growth.ts`) · too many boards, or one the main board does not lead to (`homeCheck.ts`)
  * </code>
  */
 
@@ -14,8 +14,9 @@ import { t } from '../../../core/i18n';
 import { itemsOf, str, type EntryData } from '../../../library/libraryKinds';
 import type { Board } from '../../../cogita/boards/boardModel';
 import { cuesField, quoteAt, readCues, timedWords, type TimedWord } from './cues';
+import { hideProblems } from './growth';
 import { homeProblems } from './homeCheck';
-import { readPassage, SPOKEN_ALL } from './passages';
+import { passagesOf, readPassage, SPOKEN_ALL, type PassageOn } from './passages';
 
 /** What the check has to know of a board a passage names: by its written name ("@tab/x") or id; `null`: it is not there; `undefined`: cannot be told. */
 export interface BoardNames { readonly name: string; readonly items: ReadonlySet<string>; readonly links: ReadonlySet<string> }
@@ -59,7 +60,8 @@ export function passageProblems(title: string, d: EntryData, text: EntryData | u
     else if (length !== null && p.to > length + 1.5) say(warnings, 'tooLong', { id, at, length: time(length) });
     if (p.on.length === 0) say(warnings, 'noTarget', { id, at });
     for (const k of p.kinds) if (!SPOKEN_ALL.has(k)) odd.add(k);
-    for (const o of p.on) {
+    for (const o of [...(p.hide ?? []), ...(p.back ?? [])]) if (o.item === '') say(warnings, 'hideNothing', { id, board: o.board });
+    for (const o of [...p.on, ...(p.hide ?? []), ...(p.back ?? [])]) {
       const b = find(o.board);
       if (b === undefined) continue;
       if (b === null) { say(errors, 'boardUnknown', { id, board: o.board }); continue; }
@@ -83,6 +85,11 @@ export function passageProblems(title: string, d: EntryData, text: EntryData | u
   if (strange.size > 0) say(warnings, 'issueElsewhere', { list: [...strange].join(', ') });
   if (odd.size > 0) say(warnings, 'kinds', { list: [...odd].join(', '), all: [...SPOKEN_ALL].join(', ') });
   warnings.push(...homeProblems(title, d, text, look, length));
+  const { view } = look;
+  if (view !== undefined) {
+    const named = (xs: readonly PassageOn[]): PassageOn[] => xs.map((o) => ({ ...o, board: look.idOf(o.board) }));
+    warnings.push(...hideProblems(title, passagesOf(d).map((p) => ({ ...p, on: named(p.on), links: p.links.map((l) => ({ ...l, board: look.idOf(l.board) })), ...(p.hide === undefined ? {} : { hide: named(p.hide) }), ...(p.back === undefined ? {} : { back: named(p.back) }) })), view));
+  }
 
   return { errors, warnings };
 }

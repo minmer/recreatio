@@ -2538,6 +2538,14 @@
       "label": "Verbindung",
       "says": "Die Kennung der Verbindung auf dieser Tafel"
     },
+    "back": {
+      "label": "Tritt ab hier zurück",
+      "says": "Selten: was seine Arbeit getan hat, worauf man aber zurückblicken kann; ab dieser Stelle leise und noch lesbar: \"@…#item\" wie in \"on\""
+    },
+    "hide": {
+      "label": "Ab hier weg",
+      "says": "Die Ausnahme: was nur eine Hilfe war und jetzt im Weg stünde (ein Beispiel, ein widerlegter Einwand, ein erstes falsches Bild). Im Zweifel \"back\". Wird wieder davon gesprochen, kommt es an seinen Platz zurück: \"@…#item\" wie in \"on\""
+    },
     "caption": {
       "label": "Überschrift",
       "says": "Ein paar Worte, die dabei zu sehen sind"

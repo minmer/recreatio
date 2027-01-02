@@ -14,9 +14,9 @@
 .orl-told-words > :first-child { margin-top: auto; }
 .orl-told-words > li { max-width: 46rem; width: 100%; margin-inline: auto; color: var(--wk-muted); font-size: var(--wk-text-md); line-height: 1.45; }
 .orl-told-words > li .orbis-slide { color: inherit; }
-.orl-told-words > li.is-now { color: var(--wk-ink); font-size: 1.375rem; line-height: 1.35; }
-@media (max-width: 30rem) { .orl-told { --told-words: 9.5rem; } .orl-told-picture { padding: var(--wk-space-2); } .orl-told-words { padding-inline: var(--wk-space-4); } .orl-told-words > li.is-now { font-size: 1.2rem; } .orl-told-law { font-size: var(--wk-text-md); } }
+.orl-told-words > li.is-now { color: var(--wk-ink); font-size: var(--wk-text-xl); line-height: 1.35; }
+@media (max-width: 30rem) { .orl-told { --told-words: 9.5rem; } .orl-told-picture { padding: var(--wk-space-2); } .orl-told-words { padding-inline: var(--wk-space-4); } .orl-told-words > li.is-now { font-size: var(--wk-text-lg); } .orl-told-law { font-size: var(--wk-text-md); } }
 @media (max-height: 30rem) { .orl-told { --told-words: 5.5rem; height: max(15rem, 100dvh - 8.5rem); } .orl-told-picture { padding-block: var(--wk-space-1); }
   /* little height: what is lifted stands beside the picture */
   .orl-told-picture:not(.is-words) { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) auto; } .orl-told-picture:not(.is-words) .orl-told-above { align-content: center; max-width: 14rem; }
-  .orl-told-words > li.is-now { font-size: 1.2rem; } }
+  .orl-told-words > li.is-now { font-size: var(--wk-text-lg); } }
