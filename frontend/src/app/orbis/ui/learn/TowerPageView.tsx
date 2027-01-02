@@ -12,6 +12,7 @@ import { MenuButton } from '../../../ui/Menu';
 import type { TowerId } from '../../core/types';
 import type { Given, Outcome, Session, TowerPage, Turn } from '../../run/session';
 import { TowerSays } from '../choice/TowerSays';
+import { StoriesAt } from '../story/StoryRows';
 import { levelWord } from '../map/Panel';
 import { Screen, Trouble, useArrive, useLoad, useNames, useRevision, Wait, Waiting, type Go } from './common';
 import { Gains } from './Gains';
@@ -171,6 +172,7 @@ function Front({ session, page, due, go, read, refresh, bridge }: {
         <button type="button" className="wk-btn orl-main" data-orl-main={main} onClick={doing[main].run}>{doing[main].label}</button>
         <MenuButton label={t('orbisMap.panel.moreOf', { name: names.tower(tower) })} text={t('orbisMap.panel.more')} items={more} />
       </div>
+      <StoriesAt session={session} kind="tower" id={tower} open={(...trail) => go(trail.join('/'))} />
 
       <section aria-labelledby="orl-groups">
         <h2 id="orl-groups" className="wk-h3">{t('orbisLearn.tower.inside')}</h2>

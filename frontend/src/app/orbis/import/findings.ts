@@ -24,16 +24,20 @@ export const ERRORS = [
   /* the whole stack */
   'needCircle', 'coverCircle', 'regionCircle', 'noOwnQuestion', 'strayQuestion', 'stillUsed', 'removeElsewhere', 'stackProblem',
   /* filters */
-  'missingQuestion', 'filterBothWays', 'filterStepTwice', 'filterNothing', 'ownTooMany'
+  'missingQuestion', 'filterBothWays', 'filterStepTwice', 'filterNothing', 'ownTooMany',
+  /* stories and what belongs to them */
+  'storyStep', 'storyResult', 'storyEndless', 'storyAsks', 'storyNoTower', 'mediaMissing', 'mediaKind', 'mediaTooBig', 'syncFile'
 ] as const;
 export const WARNINGS = [
   'unknownField', 'noCollection', 'repaired', 'wasMissing', 'nothingToRemove', 'regionWithAll', 'usedAbove', 'usedAboveUnknown', 'nameBelow', 'lossDropped', 'goneKept', 'shelfUnknown', 'shelfOpen',
-  'pictureMissing', 'baseChanged', 'oldProblems', 'stateAhead', 'changedSince', 'changedSincePartly', 'changedHere',
+  'pictureMissing', 'soundWaits', 'onlyByEar', 'baseChanged', 'oldProblems', 'stateAhead', 'changedSince', 'changedSincePartly', 'changedHere',
   'optionLengths', 'rightLongest', 'noMistake', 'easyGuess', 'manyTowers', 'minutes',
   /* a slide that is told */
   'saysNeverShown', 'saysHidesEarly', 'saysMany', 'saysLong', 'saysHidesMost', 'pictureHint',
   /* filters */
-  'filterPartNeeded', 'filterBrings', 'filterWaits', 'filterMute', 'filterQuestionWaits', 'filterAskedAlone', 'filterTwoTowers', 'filterNoSlide', 'filterEmptied', 'ownWithoutClass'
+  'filterPartNeeded', 'filterBrings', 'filterWaits', 'filterMute', 'filterQuestionWaits', 'filterAskedAlone', 'filterTwoTowers', 'filterNoSlide', 'filterEmptied', 'ownWithoutClass',
+  /* stories */
+  'storyIdle', 'storyValue', 'storyNoAlt', 'storyUnreachable', 'storyTwice', 'storyLoose', 'storyBoth', 'storyLeft', 'syncSilent', 'syncMatch', 'syncOrder', 'mediaWaits', 'mediaIdle', 'mediaUnused'
 ] as const;
 /** Nothing to put right, but good to know. */
 export const INFOS = ['filterHolds', 'filterSlides', 'filterJoined', 'filterNone'] as const;

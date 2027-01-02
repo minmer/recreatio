@@ -21,6 +21,16 @@ import { GONE, type Names } from './names';
 import { same } from './same';
 import type { Doc, DocFilter, DocThings, DocTitled, Listed } from './shape';
 
+/** What this import deletes, by id: regions, towers, groups and questions. */
+export async function goneIds({ model, targets, towers }: Apply): Promise<Set<string>> {
+  const gone = new Set<string>(targets.map((x) => x.id));
+  for (const [id, { d }] of towers) if (d.remove?.questions !== undefined) {
+    const left = new Set((await model.content(id)).questions.map((q) => q.n));
+    for (const q of (await model.wasContent(id))?.questions ?? []) if (!left.has(q.n)) gone.add(model.isOwn(id) ? `${id}?${q.n}` : `${id}?${model.L}:${q.n}`);
+  }
+  return gone;
+}
+
 export type OpenRegion = (region: RegionId) => Promise<RegionContent>;
 const AT_ONCE = 8;
 /** The contents of these regions, a few asked for at a time: a curriculum may touch thousands, and each is a request. None is kept. */
@@ -206,12 +216,7 @@ export class FilterDocs {
 
   /** What this import deletes, no filter names any more. */
   private async tidy(): Promise<void> {
-    const { model, targets, towers } = this.a;
-    const gone = new Set<string>(targets.map((x) => x.id));
-    for (const [id, { d }] of towers) if (d.remove?.questions !== undefined) {
-      const left = new Set((await model.content(id)).questions.map((q) => q.n));
-      for (const q of (await model.wasContent(id))?.questions ?? []) if (!left.has(q.n)) gone.add(model.isOwn(id) ? `${id}?${q.n}` : `${id}?${model.L}:${q.n}`);
-    }
+    const gone = await goneIds(this.a);
     if (gone.size === 0) return;
     const clean = (x: FilterThings): Promise<FilterThings> => each((key) => (x[key].some((id) => gone.has(id) || gone.has(towerOf(id))) ? x[key].filter((id) => !gone.has(id) && !gone.has(towerOf(id))) : x[key]));
     for (const [id, f] of this.now) { const next = { ...f, ...await clean(f), except: await clean(f.except) }; if (!same(next, f)) this.now.set(id, next); }

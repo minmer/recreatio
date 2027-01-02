@@ -55,7 +55,8 @@ const withFaults = (layers: readonly Layer[], cut: Fault | null): Stack => ({ la
 /** The layers as the merging reads them. */
 export const layersOf = (stack: Pick<Stack, 'layers'>): Layers => stack.layers.map((l) => ({
   id: l.library, world: l.world.data, regions: [...l.regions.values()].map((r) => r.data), chunks: [...l.chunks.values()].map((c) => c.data), skeleton: Object.fromEntries(l.skeleton),
-  ...(l.filters.size === 0 ? {} : { filters: [...l.filters].map(([id, f]) => ({ id, entry: f.data })) })
+  ...(l.filters.size === 0 ? {} : { filters: [...l.filters].map(([id, f]) => ({ id, entry: f.data })) }),
+  ...(l.stories.size === 0 ? {} : { stories: [...l.stories].map(([id, s]) => ({ id, entry: s.data })) })
 }));
 
 /* -- Content on demand ------------------------------------------------------------------------------------------ */

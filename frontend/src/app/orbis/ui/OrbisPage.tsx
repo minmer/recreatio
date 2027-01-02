@@ -5,6 +5,7 @@
  *   `tower/<id>`        the tower's page   `tower/<id>/ask`              its questions
  *   `arena/<region>`    the arena          `repeat[/<tower or region>]`  repetition
  *   `tree`              goals              `author/…`                    the author's side
+ *   `stories`           all stories        `story/<id>`                  one of them
  *   `choice[/change]`   which part of the world concerns me (only where something can be chosen)
  */
 
@@ -29,6 +30,8 @@ import './orbis.css';
 
 const TowerPageView = lazy(() => import('./learn/TowerPageView'));
 const RunView = lazy(() => import('./learn/RunView'));
+const StoryPage = lazy(() => import('./story/StoryPage'));
+const StoriesPage = lazy(() => import('./story/StoryRows'));
 const TreeView = lazy(() => import('./tree/TreeView'));
 const AuthorView = lazy(() => import('./author/AuthorView'));
 const Choosing = lazy(() => import('./choice/Choosing'));
@@ -97,6 +100,8 @@ export default function OrbisPage({ layer, trail }: { readonly layer: LayerId; r
     ? third === 'ask' ? <RunView session={session} run={{ kind: 'tower', at: second }} go={go} /> : <TowerPageView session={session} tower={second} go={go} />
     : first === 'arena' && second !== undefined ? <RunView session={session} run={{ kind: 'arena', at: second }} go={go} />
     : first === 'repeat' ? <RunView session={session} run={{ kind: 'repeat', at: third ?? null, of: second === 'tower' ? 'tower' : 'region' }} go={go} />
+    : first === 'story' && second !== undefined ? <StoryPage session={session} id={second} go={go} />
+    : first === 'stories' ? <StoriesPage session={session} go={go} />
     : first === 'tree' ? <TreeView session={session} go={go} />
     : first === 'author' ? <AuthorView session={session} trail={trail.slice(1)} go={go} />
     : null;

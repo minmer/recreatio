@@ -107,13 +107,13 @@ export function readImport(d: Record<string, unknown>, miss: Miss): StoredImport
   return { v: 1, at: text(d.at), what: text(d.what), from: d.from, to: d.to, before: readBefore(d.before, miss), files: strings(d.files), ...(rest === null ? {} : { rest }) };
 }
 
-/** Every file that stored data names with its hash, wherever it stands in it. */
-export function refsIn(data: unknown, out: Map<string, FileRef> = new Map()): Map<string, FileRef> {
-  if (Array.isArray(data)) for (const one of data) refsIn(one, out);
+/** Every file that stored data names with its hash, wherever it stands in it. `texts`: no sounds and pictures (they say their `mime`). */
+export function refsIn(data: unknown, out: Map<string, FileRef> = new Map(), texts = false): Map<string, FileRef> {
+  if (Array.isArray(data)) for (const one of data) refsIn(one, out, texts);
   else if (isObject(data)) {
     const ref = fileRef(data);
-    if (ref !== null) out.set(ref.file, ref);
-    for (const one of Object.values(data)) if (typeof one === 'object' && one !== null) refsIn(one, out);
+    if (ref !== null && !(texts && typeof data.mime === 'string')) out.set(ref.file, ref);
+    for (const one of Object.values(data)) if (typeof one === 'object' && one !== null) refsIn(one, out, texts);
   }
   return out;
 }

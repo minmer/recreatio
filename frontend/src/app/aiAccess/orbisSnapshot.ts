@@ -10,7 +10,7 @@ import { sha256 } from '../core/crypto';
 import type { Ring } from '../core/keys';
 import { Unreachable } from '../core/session';
 import type { Words } from '../orbis/content/content';
-import { exportedRegions, exportRegion, exportWorld, type OrbisDocument } from '../orbis/import/export';
+import { exportedRegions, exportRegion, exportStories, exportWorld, type OrbisDocument } from '../orbis/import/export';
 import { Model } from '../orbis/import/model';
 import { Names } from '../orbis/import/names';
 import type { PlanState } from '../orbis/import/state';
@@ -24,6 +24,10 @@ export interface OrbisPiece { readonly hash: string; readonly json: string }
 export interface OrbisTowerIndex { readonly id: string; readonly name: string; readonly title: Words; readonly region: string; readonly print: string; readonly piece: string;
   /** 2027-01-01 — what the lists of the connector need without opening a piece; an index from before does not say them (`AiMcp.OrbisRead.cs`). */
   readonly needs: readonly string[]; readonly questions: number; readonly minutes: number }
+export interface OrbisStoryIndex { readonly id: string; readonly name: string; readonly title: Words; readonly says: Words; readonly regions: readonly string[]; readonly towers: readonly string[]; readonly groups: readonly string[];
+  /** Towers and groups together, as the story writes them. */
+  readonly needs: readonly string[]; readonly introduces: readonly string[];
+  readonly steps: number; readonly questions: readonly string[]; readonly minutes: number; readonly sound?: true; readonly print: string; readonly piece: string }
 export interface OrbisSnapshot {
   readonly v: 1;
   readonly handle: string;
@@ -32,6 +36,8 @@ export interface OrbisSnapshot {
   readonly world: OrbisDocument;
   readonly regions: readonly { readonly id: string; readonly name: string; readonly title: Words; readonly question?: Words; readonly in?: string; readonly json: unknown }[];
   readonly towers: readonly OrbisTowerIndex[];
+  /** 2027-01-02 — left out without stories. Each lies in a piece of its own, `{ story }`. */
+  readonly stories?: readonly OrbisStoryIndex[];
   readonly base?: { readonly library: string; readonly handle?: string; readonly title?: Words };
   readonly buildsOn: readonly { readonly id: string; readonly name: string; readonly title?: Words; readonly kind: 'tower' | 'region' }[];
 }
@@ -136,10 +142,19 @@ export async function buildOrbis(state: PlanState, say: (done: number, total: nu
     }
     await close();
   }
+  const stories: OrbisStoryIndex[] = [], list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []), both = (v: unknown): string[] => (isObject(v) ? [...list(v.towers), ...list(v.groups)] : []);
+  for (const [id, { data: s }] of own.stories) {
+    const story = ((await exportStories(state, [id])) as Json & { readonly stories: readonly Json[] }).stories[0]!, json = JSON.stringify({ story }), hash = await hashOf(json);
+    pieces.push({ hash, json });
+    stories.push({
+      id, name: s.name, title: s.title, says: s.says, regions: list(story.regions), towers: list(story.towers), groups: list(story.groups), needs: both(story.needs), introduces: both(story.introduces), steps: s.steps,
+      questions: [...new Set((story.steps as readonly Json[]).flatMap((x) => (typeof x.question === 'string' ? [x.question] : [])))], minutes: s.minutes, ...(s.sound === true ? { sound: true } : {}), print: await printOf(story), piece: hash
+    });
+  }
   const base = data.base === undefined ? undefined : world.layers.find((l) => l.id === data.base!.library);
   return {
     doc: {
-      v: 1, handle: data.handle, state: data.state, head, world: doc, regions, towers,
+      v: 1, handle: data.handle, state: data.state, head, world: doc, regions, towers, ...(stories.length === 0 ? {} : { stories }),
       ...(data.base === undefined ? {} : { base: { library: data.base.library, ...(base === undefined ? {} : { handle: base.world.handle, title: base.world.title }) } }),
       buildsOn: [...used.values()]
     },

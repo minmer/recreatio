@@ -3,7 +3,8 @@
     "world": "Orbis: the world",
     "region": "Orbis: a region with its towers",
     "tower": "Orbis: one tower",
-    "filter": "Orbis: filters"
+    "filter": "Orbis: filters",
+    "story": "Orbis: stories"
   },
   "refused": "This document belongs to Orbis (“{format}”). Open the Orbis world it is meant for and import it there.",
   "place": {
@@ -36,7 +37,14 @@
     "class": "a whole number from 0 to 99",
     "year": "a year like 2023",
 
-    "level": "a whole number from 1 to 9"
+    "level": "a whole number from 1 to 9",
+    "stepType": "show, line, question, choice, condition, set or end",
+    "when": "a condition like {\"value\": \"courage\", \"atLeast\": 2}, {\"step\": \"ask\", \"is\": \"right\"}, {\"visited\": \"cave\"}, {\"group\": \"tower/group\", \"atLeast\": 60}, {\"tower\": \"tower\", \"won\": true}, {\"any\": [ … ]}, {\"not\": [ … ]}, or a list of them",
+    "values": "an object of values like {\"courage\": 2, \"lamp\": true}",
+    "sums": "an object of numbers like {\"courage\": 1}",
+    "span": "two seconds like [12.5, 18]",
+    "sync": "a list like [{\"t\": [0, 2.4], \"text\": \"…\"}]",
+    "medium": "the name of a medium of the story, or its path in the ZIP like “media/voice.mp3”"
   },
   "elsewhere": {
     "covers": "Write “covers” beside “ask”, with percent: {\"tower/group\": 60}.",
@@ -133,7 +141,7 @@
     "goneKept": { "says": "“{ref}” no longer exists and stays as an empty reference.", "do": "Take it out or name something else in its place." },
     "shelfUnknown": { "says": "“{on}” in this text names no shelf of this world, so it leads nowhere.", "do": "Shelves here: {known}. A new shelf stands in “shelves” of the world." },
     "shelfOpen": { "says": "The shelf “{name}” has no collection yet, so its references lead nowhere.", "do": "Choose the collection on the author’s page of this world, under “Shelves”." },
-    "pictureMissing": { "says": "The slide “{name}” has no picture yet, so its description is not saved.", "do": "Add the picture in the app; a document only carries the words for it." },
+    "pictureMissing": { "says": "The slide “{name}” has no picture yet, so its description is not saved.", "do": "Import it as a ZIP and write the path of the picture in “package”, like “media/rink.png”." },
     "baseChanged": { "says": "The base has changed since this world was last checked.", "do": "With this import the whole world is checked against it again." },
     "oldProblems": { "says": "This world had {count} open problem(s) before this import.", "do": "You find them on the page of the world." },
     "stateAhead": { "says": "The document names state {state}, but the world is only at {now}.", "do": "Check whether it comes from another world or from an import that was taken back." },
@@ -160,13 +168,37 @@
     "filterAskedAlone": { "says": "In “{name}” questions are asked although they need something that is not on, because their group has no other question ({count}): {list}.", "do": "Add a question to each of these groups that does without, or name what is needed. Otherwise somebody is asked for what they never met." },
     "filterTwoTowers": { "says": "In “{name}” questions also ask a group of another tower that is not on ({count}): {list}. They wait, and they do not bring that tower in.", "do": "Name the other group too, or leave the question out." },
     "filterNoSlide": { "says": "In “{name}” groups are on without any slide that is shown ({count}): {list}.", "do": "Name the group in “groups” of a slide, or leave “groups” out of a slide that is for everybody." },
-    "filterEmptied": { "says": "With this change nothing is left in the filter “{name}” that could be learned.", "do": "Name something in it, or remove the filter too." }
+    "filterEmptied": { "says": "With this change nothing is left in the filter “{name}” that could be learned.", "do": "Name something in it, or remove the filter too." },
+    "storyStep": { "says": "There is no step “{name}” in this story.", "do": "Write the name of a step of the story, or null where the story ends." },
+    "storyResult": { "says": "The step “{name}” can never end as “{is}”.", "do": "After a question it is right, wrong or partial; after a choice the name of one of its options." },
+    "storyEndless": { "says": "From here the story never ends: {list}.", "do": "Lead one of these steps to an “end” step, or set its “next” to null." },
+    "storyAsks": { "says": "The story “{name}” still asks what this import deletes: {list}.", "do": "Let the story ask something else in the same import, or keep the question." },
+    "storyNoTower": { "says": "The story asks about towers that are not in this world: {list}.", "do": "Bring these towers in first, by taking the earlier world over or by importing them. They keep their short names." },
+    "mediaMissing": { "says": "The story has no medium “{name}”.", "do": "Name one from “media”, or write the path of the file in the ZIP, like “media/voice.mp3”." },
+    "mediaKind": { "says": "“{name}” is of the kind {mime}, and that does not fit “{field}”.", "do": "“audio” and “music” take a sound, “video” a film, “image” a picture." },
+    "mediaTooBig": { "says": "The file “{name}” is larger than {mb} MB.", "do": "Make it smaller, or divide it over several steps." },
+    "syncFile": { "says": "“{name}” cannot be read as WebVTT (line {line}).", "do": "The first line is WEBVTT, then times like 00:00:01.000 --> 00:00:02.500 with the words below." },
+    "storyIdle": { "says": "A step of the kind {type} has no “{field}”; it was left out.", "do": "Look whether the “type” is the right one." },
+    "storyValue": { "says": "The value “{name}” is asked for, but nothing in the story sets it.", "do": "Set it with “set” or “add” in a step or an option. Until then a number counts as 0." },
+    "storyNoAlt": { "says": "The picture of “{name}” has no description.", "do": "Write in “alt” what is to be seen, for whoever does not see it." },
+    "storyUnreachable": { "says": "Nobody ever comes to these steps: {list}.", "do": "Lead a step or an option there, or remove them." },
+    "storyTwice": { "says": "“{name}” asks the same question as “{first}” before it.", "do": "For a second try take another, easier question of the same group." },
+    "storyLoose": { "says": "The story “{name}” belongs to no region, tower or group.", "do": "Name one in “regions”, “towers” or “groups”; there learners meet it. Until then it stands only in the list of all stories." },
+    "storyBoth": { "says": "The story needs and introduces the same: {list}.", "do": "Leave it only where it belongs." },
+    "storyLeft": { "says": "From the knowledge base not everything of “{name}” could be taken over ({count}): {list}.", "do": "The story goes on past these places. Look at them after the import." },
+    "syncSilent": { "says": "“{name}” has words with times, but no sound.", "do": "Name the sound in “audio”." },
+    "syncMatch": { "says": "In the text of “{name}” these spoken words are not found: {list}.", "do": "The words in “sync” must stand in the text, in the same order. What is not found is not highlighted." },
+    "syncOrder": { "says": "The times of “{name}” are not in order, or lie behind the end of the sound.", "do": "Each stretch begins after the one before it. Times are seconds of the sound file." },
+    "mediaWaits": { "says": "“{name}” still waits for files ({count}): {list}.", "do": "The story works without them and is silent there. Import it again as a ZIP with these files when they are ready." },
+    "mediaIdle": { "says": "No step of “{name}” uses these media: {list}.", "do": "Name them in a step, or take them out with “remove”." },
+    "mediaUnused": { "says": "Files in the ZIP that no document names ({count}): {list}.", "do": "They are not stored. Write their path in a step, in “media”, or in “image” of a slide." }
   },
   "act": { "new": "New", "changed": "Changed", "deleted": "Deleted", "renamed": "Renamed", "moved": "Moved" },
   "kind": {
     "picture": "picture",
     "world": "world", "shelf": "shelf", "region": "region", "tower": "tower", "group": "group", "question": "question", "entrance": "entrance", "bridge": "bridge", "slide": "slide",
-    "filter": "filter"
+    "filter": "filter",
+    "story": "story", "step": "step", "medium": "medium"
   },
   "field": {
     "says": "sentences",
@@ -185,11 +217,17 @@
     "theTowers": "towers",
     "theGroups": "groups",
     "theQuestions": "questions",
-    "except": "what is left out"
+    "except": "what is left out",
+    "storySays": "what it is about", "storyNeeds": "what one should know before", "introduces": "what it introduces", "start": "first step",
+    "pause": "pause between steps", "type": "kind of step", "speaker": "who speaks", "alt": "description of the picture", "audio": "sound",
+    "music": "music", "video": "film", "piece": "stretch of the sound", "sync": "words and times", "rest": "place to stop", "asked": "question it asks",
+    "predict": "only a guess", "options": "ways to choose", "once": "each way only once", "when": "condition", "values": "values",
+    "ways": "where it leads", "file": "the file"
   },
   "count": {
     "towers": "towers: {count}", "groups": "groups: {count}", "questions": "questions: {count}", "entrances": "entrances: {count}", "slides": "slides: {count}", "bridges": "bridges: {count}",
-    "regions": "regions: {count}"
+    "regions": "regions: {count}",
+    "steps": "steps: {count}", "media": "media: {count}"
   },
   "change": {
     "line": "{act}: {thing}{more}", "removes": "removes: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} (“{title}”)", "within": "in {within}", "from": "before in {from}", "was": "before “{from}”", "world": "the world itself",
@@ -232,7 +270,16 @@
     "subject": { "title": "The subject", "says": "Its title is said once and holds for all filters of this curriculum and subject. A text alone is its name." },
     "except": { "title": "What is left out", "says": "Exceptions from what the filter names, in the same four lists." },
     "removeInFilter": { "title": "Taking out of a filter", "says": "What the filter shall neither name nor leave out any more. The thing itself stays in the world." },
-    "removeInFilters": { "title": "Removing filters", "says": "Names of filters that are to go. Towers, answers and wins stay." }
+    "removeInFilters": { "title": "Removing filters", "says": "Names of filters that are to go. Towers, answers and wins stay." },
+    "storyDocument": { "title": "ORBIS — STORIES (JSON)", "says": "A story stands beside the towers and belongs to regions, towers or groups. It tells with slides, dialogue, questions and choices; ways part and come together again. Several stories in one document are possible, and a story may come step by step: what you do not name stays. Sounds and pictures come in a ZIP with the documents." },
+    "story": { "title": "A story", "says": "“needs” and “introduces” only tell the learner; they lock nothing. Questions of a story are questions of a tower: their answers count for knowing and repeating like all others, but do not win that tower at the moment of the story. Choices are never graded." },
+    "storyNeeds": { "title": "What one should know before", "says": "Towers and groups. Shown before the story with the way to them." },
+    "storyIntroduces": { "title": "What the story introduces", "says": "Towers and groups. After the story they are offered as the next thing to learn." },
+    "medium": { "title": "A sound, film or picture", "says": "Only needed for a title, a length, or a file that comes later. A path written directly in a step is enough otherwise." },
+    "step": { "title": "A step", "says": "Types: “show” a slide, “line” something said, “question” a question of a tower, “choice” ways to choose, “condition” a branch nobody sees, “set” values, “end”. Without “type” it follows from the fields. Where “next” is missing in a new step, it leads to the step that follows in the document. Two ways come together again by leading to the same step. With sound a slide goes on by itself; a question or a choice always waits." },
+    "option": { "title": "One way of a choice", "says": "It is not right or wrong. Without a “name” it gets one from its text." },
+    "removeInStory": { "title": "Removing from a story", "says": "Names of steps and media that are to go." },
+    "removeInStories": { "title": "Removing stories", "says": "Names of stories that are to go. Their questions stay in the towers, and answers stay with the learners." }
   },
   "format": {
     "common": {
@@ -263,7 +310,7 @@
     "slide": { "text": "the text, with the usual markup: **bold**, lists, $formulas$, [[word|lex:term]] for an entry of a shelf", "drawing": "a drawing as JSON; null takes it away", "image": "the description of its picture; null takes the picture away", "groups": "the groups it explains; it is then shown only while one of them is on. Left out: for everybody", "picture": "what the sentences speak about: the name of a picture of the tower, or {\"board\": { … }}; null takes it away", "says": "the sentences of a slide that is told; the slide then has no “text” of its own, the app makes it from them; null takes them away" },
     "saying": { "text": "the sentence, with the usual markup; short enough to be read while looking at a picture", "show": "what comes with this sentence; until then it is not there", "hide": "what goes", "back": "what stands back and stays", "highlight": "what this sentence is about", "above": "the sentence stands in the picture: true to the end of the slide, or for how many sentences" },
     "picture": { "board": "the board: form, items, links" },
-    "image": { "alt": "what is to be seen, for whoever does not see it" },
+    "image": { "alt": "what is to be seen, for whoever does not see it", "package": "the path of its file in the ZIP, like “media/rink.png”" },
     "entrance": { "title": "how this way is called; null takes it away", "needs": "the towers that have to be known to come in here; [] for the ground", "slides": "slides only for this way" },
     "group": { "title": "what somebody can do or knows: “States the law” (required for a new group)" },
     "question": {
@@ -283,14 +330,24 @@
     "subject": { "title": "what people read, like “Mathematics”" },
     "except": { "regions": "whole regions", "towers": "whole towers", "groups": "single groups, “tower/group”", "questions": "single questions, “tower/question”" },
     "removeInFilter": { "regions": "names of regions", "towers": "names of towers", "groups": "groups, “tower/group”", "questions": "questions, “tower/question”" },
-    "removeInFilters": { "filters": "names of filters" }
+    "removeInFilters": { "filters": "names of filters" },
+    "storyDocument": { "stories": "the stories, each with a “name”", "remove": "stories to remove" },
+    "removeInStories": { "stories": "names of stories" },
+    "removeInStory": { "steps": "names of steps", "media": "names of media" },
+    "storyNeeds": { "towers": "names of towers", "groups": "groups, written “tower/group”" },
+    "storyIntroduces": { "towers": "names of towers", "groups": "groups, written “tower/group”" },
+    "story": { "title": "what the learner reads (required for a new story)", "says": "one or two sentences: what it is about", "regions": "regions it belongs to", "towers": "towers it belongs to", "groups": "question groups it belongs to, written “tower/group”", "needs": "what somebody should know before", "introduces": "what the story introduces", "minutes": "how long it takes, in minutes", "start": "the first step; left out: the first in the list", "pause": "seconds of silence before a page turns by itself, where no voice follows at once (0 to 10; left out: 1)", "media": "sounds, films and pictures with a name", "steps": "the steps", "remove": "steps and media to remove" },
+    "medium": { "title": "a title for the author", "mime": "its kind, like “audio/mpeg”; left out: from the ending of the path", "duration": "its length in seconds", "package": "its path in the ZIP" },
+    "option": { "text": "what the learner can choose", "to": "the step it leads to; null ends the story", "when": "offered only if this holds: one condition or a list, all of which must hold", "set": "values this way sets, like {\"lamp\": true}", "add": "numbers it adds, like {\"courage\": 1}" },
+    "step": { "type": "show, line, question, choice, condition, set or end", "title": "a heading", "text": "the words, with the usual markup; before a question or choice: what leads to it", "speaker": "who speaks; shown above the words", "drawing": "a drawing as JSON, as on a slide", "image": "a picture: a name from “media” or a path in the ZIP", "alt": "what is to be seen in the picture", "audio": "the voice of this step, one file each, like “media/01.mp3”", "piece": "only this stretch of the sound, in seconds: [12.5, 18]", "sync": "which words are spoken when, to highlight them: [{\"t\": [0, 2.4], \"text\": \"…\"}]", "syncFile": "the same as a WebVTT file in the ZIP", "music": "music from here on, quieter under a voice; null ends it", "video": "a film", "rest": "a good place to stop, with its name; the story waits here", "question": "a question of a tower, written “tower/question”", "predict": "true: only a guess, the answer is not counted", "options": "the ways of a choice", "once": "true: a way that was taken is crossed out afterwards", "when": "the condition of a branch: one, or a list, all of which must hold", "yes": "where it goes if that holds", "no": "where it goes if not", "set": "values to set", "add": "numbers to add", "next": "the next step; null ends the story", "right": "after a right answer; left out: “next”", "wrong": "after a wrong one; left out: “next”", "partial": "after a partly right one; left out: as after a wrong one" }
   },
   "sample": {
     "world": "A small world",
     "region": "A region with two towers",
     "tower": "A complete tower",
     "addition": "Additions to a base",
-    "filter": "A class and an extra"
+    "filter": "A class and an extra",
+    "story": "A story with two questions and a choice"
   },
   "info": { "filterHolds": "“{name}” holds {towers} towers with {minutes} minutes. By region, with minutes: {list}.", "filterSlides": "In “{name}” these slides stand in towers that are on only in part, and name no groups, so everybody sees them ({count} towers): {list}.", "filterJoined": "New in “{name}” by itself, because it names the region or the tower as a whole ({count}): {list}.", "filterNone": "In no filter at all ({count}, whole towers: {towers}): {list}. That is no mistake; whoever chooses nothing sees it." }
 }

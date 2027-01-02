@@ -3,7 +3,7 @@
  * has its number by now (`apply.ts`), so references are looked up here, each missing one at its place.
  */
 
-import type { BridgeContent, EntranceContent, PictureContent, QuestionContent, Saying, Slide, TowerContent } from '../content/content';
+import type { BridgeContent, EntranceContent, PictureContent, QuestionContent, Saying, Slide, TowerContent, Words } from '../content/content';
 import { textOf } from '../content/says';
 import { towerOf } from '../core/ids';
 import type { RegionId, TowerId } from '../core/types';
@@ -11,6 +11,7 @@ import { mergeRegion, partsOf } from '../world/stack';
 import type { WorldTowerContent } from '../world/world';
 import type { Apply } from './apply';
 import { arrange, pair } from './arrange';
+import { kindAt, mimeAt } from './media';
 import { GONE } from './names';
 import { Questions } from './question';
 import type { DocSlide, DocTower, InTower } from './shape';
@@ -119,7 +120,12 @@ export class Contents {
     const maker = new Questions(say, (ref, here, at) => a.group(doc, ref, here, at), (g, here) => a.names.groupName(g, here), a.world.language);
     const questions = await lay('questions', had.questions, d.questions, below?.questions ?? [], async (q, old, n): Promise<QuestionContent | null> => {
       a.places.set(model.isOwn(id) ? `${id}?${n}` : `${id}?${model.L}:${n}`, { doc, path: q.at });
-      return maker.make(q, old, n, id);
+      const made = await maker.make(q, old, n, id);
+      if (made === null || q.audio === undefined) return made;
+      const { audio: _, ...silent } = made, sound = q.audio === null ? undefined : await this.sound(q.audio, old?.audio, doc);
+      if (sound === undefined) return silent;
+      const aloud = q.audio?.needed === undefined ? old?.audio?.aloud === true : !q.audio.needed;
+      return { ...silent, audio: { ...sound, ...(aloud ? { aloud: true as const } : {}) } };
     });
 
     const rests = d.rests === undefined ? had.rests : d.rests.map((r) => { this.shelf(r.on, `${r.at}.on`, doc, 'error'); return { on: r.on, ...(r.place ? { place: r.place } : {}), ...(r.role ? { role: r.role } : {}) }; });
@@ -171,6 +177,10 @@ export class Contents {
       if (content.entrances.length === 0 && !report.has(doc, `${d.at}.entrances`)) report.error(doc, `${d.at}.entrances`, 'noEntrance', { name: d.name });
       if (content.groups.length === 0 && !report.has(doc, `${d.at}.groups`)) report.error(doc, `${d.at}.groups`, 'noGroup', { name: d.name });
     }
+    if (model.isOwn(id) && (d.questions ?? []).some((q) => q.audio !== undefined)) for (const g of content.groups) {
+      const asks = content.questions.filter((q) => q.direct.includes(groupId(id, g.n)) && q.direct.every((x) => towerOf(x) === id));
+      if (asks.length > 0 && asks.every(needsEar)) report.warn(doc, d.questions!.find((q) => q.name === asks[0]!.name)?.at ?? d.at, 'onlyByEar', { group: g.name });
+    }
     if (core > 0) return;
     for (const e of content.entrances) if (e.slides.length === 0) report.error(doc, d.entrances?.find((x) => x.name === e.name)?.at ?? d.at, 'entranceEmpty', { name: e.name });
   }
@@ -203,15 +213,42 @@ export class Contents {
     const text = says !== undefined ? textOf(says, null) : s.text ?? old?.text ?? '';
     const drawing = s.drawing === undefined ? old?.drawing : s.drawing ?? undefined;
     let image = s.image === null ? undefined : old?.image;
-    if (s.image != null) { if (image === undefined) this.a.report.warn(doc, `${s.at}.image`, 'pictureMissing', { name: s.name }); else if (s.image.alt !== undefined) image = { ...image, alt: s.image.alt }; }
+    if (s.image != null) {
+      /* It came in the same ZIP. */
+      const path = s.image.package, mime = path === undefined ? '' : mimeAt(path), came = path === undefined || kindAt(mime) !== 'image' ? null : await this.a.media.take(path, image);
+      if (path !== undefined && kindAt(mime) !== 'image') error(`${s.at}.image.package`, 'mediaKind', { name: path, mime: mime || '—', field: 'image' });
+      if (came !== null) image = { file: came.file, mime, alt: s.image.alt ?? image?.alt ?? '', hash: came.hash };
+      else if (image === undefined) this.a.report.warn(doc, `${s.at}.image`, 'pictureMissing', { name: s.name });
+      else if (s.image.alt !== undefined) image = { ...image, alt: s.image.alt };
+    }
+    const audio = s.audio === undefined ? old?.audio : s.audio === null ? undefined : await this.sound(s.audio, old?.audio, doc);
     if (drawing !== undefined && picture !== undefined) error(`${s.at}.picture`, 'twoPictures', { slide: s.name });
     if (old === undefined && s.text === undefined && says === undefined && drawing === undefined) this.a.report.error(doc, `${s.at}.text`, 'missing', { field: 'text' });
-    for (const words of typeof text === 'string' ? [text] : Object.values(text)) {
-      for (const [, on] of words.matchAll(/!?\[\[?[^\]|\n]*\|([a-z0-9-]+:(?!\/\/)[^\],|\s]+)/g)) this.shelf(on!, `${s.at}.text`, doc, 'warn');
-    }
+    this.leads(text, `${s.at}.text`, doc);
     return {
-      n, name: s.name, text, ...(groups.length === 0 ? {} : { groups }), ...(drawing === undefined ? {} : { drawing }), ...(image === undefined ? {} : { image }), ...(says === undefined ? {} : { says }), ...(picture === undefined ? {} : { picture })
+      n, name: s.name, text, ...(groups.length === 0 ? {} : { groups }), ...(drawing === undefined ? {} : { drawing }), ...(image === undefined ? {} : { image }), ...(audio === undefined ? {} : { audio }), ...(says === undefined ? {} : { says }), ...(picture === undefined ? {} : { picture })
     };
+  }
+
+  /** Files a document names and nobody has given yet, by document. */
+  private readonly waits = new Map<number, { readonly at: string; readonly paths: string[] }>();
+  /** The sound of a slide or a question: from the ZIP, else the one that is stored. Without its file it is named and waits. */
+  private async sound(d: DocSound, old: Sound | undefined, doc: number): Promise<Sound | undefined> {
+    const { a } = this, { error } = a.say(doc), path = d.package === undefined || d.package === '' ? old?.package ?? '' : pathOf(d.package), at = `${d.at}.package`;
+    if (path === '') { error(at, 'missing', { field: 'package' }); return old; }
+    const mime = mimeAt(path), words = d.words === null ? undefined : d.words ?? old?.words;
+    if (kindAt(mime) !== 'audio') { error(at, 'mediaKind', { name: path, mime: mime || '—', field: 'audio' }); return old; }
+    const given = a.media.at(path);
+    if (given !== undefined && given.size > MEDIUM_MAX) { error(at, 'mediaTooBig', { name: path, mb: Math.round(MEDIUM_MAX / 1048576) }); return old; }
+    const had = old?.package === path && old.file !== undefined ? { file: old.file, hash: old.hash!, bytes: old.bytes! } : null, ref = await a.media.take(path, had ?? undefined) ?? had;
+    if (ref === null) { const here = this.waits.get(doc); if (here === undefined) this.waits.set(doc, { at, paths: [path] }); else if (!here.paths.includes(path)) here.paths.push(path); }
+    return { package: path, mime, ...ref, ...(words === undefined ? {} : { words }) };
+  }
+  private sayWaiting(): void { for (const [doc, { at, paths }] of this.waits) this.a.report.warn(doc, at, 'soundWaits', { count: paths.length, list: paths.slice(0, 12).join(', ') + (paths.length > 12 ? ' …' : '') }); }
+
+  /** What a text leads to. */
+  leads(text: Words, path: string, doc: number): void {
+    for (const words of typeof text === 'string' ? [text] : Object.values(text)) for (const [, on] of words.matchAll(/!?\[\[?[^\]|\n]*\|([a-z0-9-]+:(?!\/\/)[^\],|\s]+)/g)) this.shelf(on!, path, doc, 'warn');
   }
 
   /** `lex:term` names a shelf of this world or of one beneath it. */

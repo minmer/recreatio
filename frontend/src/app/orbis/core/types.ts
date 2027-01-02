@@ -95,6 +95,8 @@ export interface Place {
   readonly way: Way;
   /** `path`, `tower`, `tree`: the tower; `arena`: the region; `repeat`: nothing. */
   readonly at?: TowerId | RegionId;
+  /** `path`, asked by a story; `at` is the tower of the question: it counts for what is known, but does not win this tower in that moment. */
+  readonly story?: string;
 }
 
 /** One answer, stored once, with the question. Everything else is computed from these and from the wins. */

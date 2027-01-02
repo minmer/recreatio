@@ -186,3 +186,19 @@ One line of reasoning each. **(P)** = the owner should confirm it. The proposals
 **D110 The title of the board is not drawn on a told slide**, only said by the screen reader: on a phone it took a quarter of the picture. It is drawn where a thing of the picture is the title itself. With little height (below 480 px) what is lifted stands beside the picture, otherwise beneath it; its room is there from the first sentence, so nothing moves.
 
 **D111 No warning where no sentence names anything of the picture:** then it stands there whole from the beginning, and that is meant.
+
+**D112 Stories stand beside the towers** (2027-01-02, order of the owner; it takes the place of "stories do not exist yet" in ORBIS-ORDER.md). A story is an entry of its own in a layer, not a part of a tower: it leads through several. It says what it needs and what it introduces, and locks nothing.
+
+**D113 The questions of a story are questions of towers.** They count for knowing and repeating like all others and say in which story they were answered. *Decided for the owner:* such an answer does not win its tower at that moment, as on a path; the order left this open. Winning stays with the arena and with what is known anyway. *Back:* the place in `run/stories.ts`; with `way: 'arena'` they would win.
+
+**D114 A choice is never graded**, and it is a step of its own kind. It is kept only as part of the way. A question that is only to be guessed says `predict` and leaves no answer either.
+
+**D115 Only the way is stored**, not the values or the step. Everything else follows from it, so an author may change a story somebody is in the middle of.
+
+**D116 The voice waits for the learner at every question, every choice and every `rest`;** a step without a sound never turns by itself. Pausing the sound is also how one reads in silence. The app has no movement of its own there: pages change as elsewhere.
+
+**D117 Files that are missing are a warning, not an error.** Words come first, sounds are recorded later; a story without them is complete to read. So a story can come by one import and its sounds by another.
+
+**D118 A new kind of entry instead of a field of the world.** A program from before would silently lose a field when saving; an entry kind it does not know makes it learn on and save nothing, with the sentence that exists for it.
+
+**D119 The names of the fields are those of the stories of the knowledge bases** where there is the same thing (`audio`, `music`, `sync`, `piece`, `pause`, `rest`, `predict`, `package`). The engine of those stories, the run of a class, and laboratories inside a story are not taken over; the player uses their sound and highlighting as they are.

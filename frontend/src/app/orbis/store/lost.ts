@@ -6,7 +6,7 @@
 import type { FileRef, PackFile, RegionEntry, Words } from '../content/content';
 import { questionId } from '../core/ids';
 import type { QuestionId, RegionId, TowerId } from '../core/types';
-import { exportedRegions, exportFilters, exportRegion, exportWorld, type OrbisDocument } from '../import/export';
+import { exportedRegions, exportFilters, exportStories, exportRegion, exportWorld, type OrbisDocument } from '../import/export';
 import { areaKeyAt } from '../../chat/chat';
 import type { Ring } from '../../core/keys';
 import { libraryNameWith, type LibraryRow } from '../../library/library';
@@ -119,5 +119,8 @@ export async function newerCopy(stack: Stack, layer: Layer): Promise<NewerCopy |
   }
   const filters = await exportFilters(state);
   if (filters !== null) documents.push(filters);
+  /* Their sounds may be missing on this device; the words are what cannot be had again. */
+  const stories = await exportStories(state).catch(() => null);
+  if (stories !== null) documents.push(stories);
   return { documents, missing };
 }

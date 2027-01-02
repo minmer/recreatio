@@ -11,6 +11,8 @@
  *   orbis-import   few     what the last imports changed (undo); never sent to visitors
  *   orbis-filter   few     one per filter: which part of the world somebody can choose (`core/filters.ts`). A program from before the filters
  *                          does not know the kind: it opens the layer for learning and saves nothing on it
+ *   orbis-story    few     one per story (`StoryEntry`); its steps are a sealed file, its sounds and pictures are files of their own. As with filters:
+ *                          an earlier program opens the layer for learning and saves nothing on it
  *
  * Numbers `n` are given once and never again (`World.next`): ids are built from them (`core/ids.ts`), names may change.
  */
@@ -22,6 +24,7 @@ export const REGION_KIND = 'orbis-region';
 export const CHUNK_KIND = 'orbis-chunk';
 export const IMPORT_KIND = 'orbis-import';
 export const FILTER_KIND = 'orbis-filter';
+export const STORY_KIND = 'orbis-story';
 /** Where a layer was taken from: an earlier world (`transfer/keep.ts`). */
 export const ORIGIN_KIND = 'orbis-origin';
 
@@ -152,6 +155,113 @@ export interface FilterEntry extends FilterThings {
   readonly less?: readonly string[];
 }
 
+/* -- Stories: what they are stands in the index, their steps in a file (`content/story.ts` walks them) ---------- */
+
+/** A sound, a film or a picture of a story. `package`: its path in a ZIP. Without `file` it is named and still missing. */
+export interface StoryMedia extends Partial<FileRef> {
+  readonly name: string;
+  readonly package: string;
+  readonly mime: string;
+  readonly title?: Words;
+  /** Seconds, as the author says them. */
+  readonly duration?: number;
+}
+export interface StoryThings { readonly towers: readonly TowerId[]; readonly groups: readonly GroupId[] }
+/** A STORY of this layer. Its id is the id of its entry. It stands beside the towers and belongs to what it names; it asks their questions. */
+export interface StoryEntry {
+  readonly v: 1;
+  readonly name: string;
+  readonly title: Words;
+  /** One or two sentences: what it is about. */
+  readonly says: Words;
+  readonly regions: readonly string[];
+  readonly towers: readonly TowerId[];
+  readonly groups: readonly GroupId[];
+  /** What somebody should know before, and what the story brings in. Neither locks anything. */
+  readonly needs: StoryThings;
+  readonly introduces: StoryThings;
+  readonly minutes: number;
+  /** How many steps, whether somebody speaks or a film runs, and which questions are asked: to be said without opening the file. */
+  readonly steps: number;
+  readonly sound?: true;
+  readonly questions: readonly string[];
+  readonly content: FileRef;
+  readonly media: readonly StoryMedia[];
+}
+
+/** Values a story keeps while it runs. */
+export type StoryValue = string | number | boolean;
+/**
+ * One condition; where a list stands, all of them must hold.
+ * `value`: a value of the story `is`, `atLeast`, `atMost` · `step`: how a question or choice went (`right`, `wrong`, `partial`, the name of an
+ * option) · `visited`: a step was seen · `group`: how well it is known, 0 to 1 · `tower`: it is won · `any`: one of these · `not`: none of these.
+ */
+export type StoryWhen =
+  | { readonly value: string; readonly is?: StoryValue; readonly atLeast?: number; readonly atMost?: number }
+  | { readonly step: string; readonly is: string }
+  | { readonly visited: string; readonly is?: boolean }
+  | { readonly group: GroupId; readonly atLeast?: number; readonly atMost?: number }
+  | { readonly tower: TowerId; readonly won?: boolean }
+  | { readonly any: readonly StoryWhen[] }
+  | { readonly not: readonly StoryWhen[] };
+
+export interface StoryOption {
+  /** Kept with the learner: which way was taken. */
+  readonly name: string;
+  readonly text: Words;
+  readonly to: string | null;
+  readonly when?: readonly StoryWhen[];
+  readonly set?: Readonly<Record<string, StoryValue>>;
+  readonly add?: Readonly<Record<string, number>>;
+}
+export const STEP_TYPES = ['show', 'line', 'question', 'choice', 'condition', 'set', 'end'] as const;
+export type StepType = (typeof STEP_TYPES)[number];
+/** One step. Everywhere `null` as the next one means: the story ends. */
+export interface StoryStep {
+  readonly name: string;
+  readonly type: StepType;
+  readonly title?: Words;
+  /** Markup as on a slide. Of a question: what is said before it is asked. */
+  readonly text?: Words;
+  readonly speaker?: Words;
+  readonly drawing?: unknown;
+  /** Names of media of the story. `music` goes on over the steps until another one, or `null`, comes. */
+  readonly image?: string;
+  readonly alt?: Words;
+  readonly audio?: string;
+  readonly video?: string;
+  readonly music?: string | null;
+  /** Only this piece of the audio, in seconds. */
+  readonly piece?: readonly [number, number];
+  /** Which words are spoken when; seconds of the audio file. */
+  readonly sync?: readonly { readonly t: readonly [number, number]; readonly text: string }[];
+  /** A good place to stop: the story does not go on by itself from here. */
+  readonly rest?: Words;
+  /** A question of a tower. `predict`: only a guess, nothing is counted. */
+  readonly question?: string;
+  readonly predict?: true;
+  readonly options?: readonly StoryOption[];
+  /** A way that was taken cannot be taken again. */
+  readonly once?: true;
+  readonly when?: readonly StoryWhen[];
+  readonly yes?: string | null;
+  readonly no?: string | null;
+  readonly set?: Readonly<Record<string, StoryValue>>;
+  readonly add?: Readonly<Record<string, number>>;
+  readonly next?: string | null;
+  /** After a question; missing: `next`. */
+  readonly right?: string | null;
+  readonly wrong?: string | null;
+  readonly partial?: string | null;
+}
+export interface StoryFile {
+  readonly v: 1;
+  readonly start: string;
+  /** Seconds between what was spoken and the next step, where nothing spoken follows at once. */
+  readonly pause?: number;
+  readonly steps: readonly StoryStep[];
+}
+
 /** Taking an import back: the entries as they stood before (`null`: they did not exist), and the state it led to. */
 export interface ImportEntry {
   readonly v: 1;
@@ -212,7 +322,10 @@ export interface Slide {
   /** Groups of its tower it belongs to: where only a part of the tower is chosen it is shown if one of them is there. Left out: to everybody. */
   readonly groups?: readonly GroupId[];
   readonly drawing?: unknown;
-  readonly image?: { readonly file: string; readonly mime: string; readonly alt: Words };
+  /** `hash`: where the file came with an import, so that the same one is not stored twice. */
+  readonly image?: { readonly file: string; readonly mime: string; readonly alt: Words; readonly hash?: string };
+  /** Somebody reads the slide, or it is about something one hears. The slide can be read without it. */
+  readonly audio?: Sound;
   /** The sentences, where the slide is told. `text` is then made from them (`content/says.ts`) and never written by hand. */
   readonly says?: readonly Saying[];
   /** What the sentences speak about: a picture of the tower by name (this layer's first, then those beneath), or one of its own. */
@@ -234,7 +347,14 @@ export interface QuestionContent {
   readonly mistakes: readonly { readonly answer: string; readonly loss: Readonly<Record<string, number>> }[];
   /** The question itself, as the question types of the app read it (`cogita/questionTypes.ts`): `{ form, prompt, … }`. */
   readonly ask: Readonly<Record<string, unknown>>;
+  /** What is played with it. Without `aloud` the answer needs it (`needsEar`): then whoever cannot listen now passes the question over. */
+  readonly audio?: Sound & { readonly aloud?: true };
 }
+/** It cannot be answered without hearing it. */
+export const needsEar = (q: Pick<QuestionContent, 'audio'>): boolean => q.audio !== undefined && q.audio.aloud !== true;
+
+/** A SOUND of a slide or a question. `package`: its path in a ZIP. Without `file` it is named and still missing. `words`: what is heard, for reading. */
+export interface Sound extends Partial<FileRef> { readonly package: string; readonly mime: string; readonly words?: Words }
 
 /** Everything of one tower that one layer says. In an `over` pack only what that layer adds. */
 export interface TowerContent {

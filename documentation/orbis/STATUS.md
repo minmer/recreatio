@@ -33,6 +33,14 @@ Before deploying: the service first (it lists and checks the new format), then t
 
 Not built yet: a screen for filters a learner makes for themselves (reading and writing them is ready in `import/ownFilter.ts`), and the recommendation of a class (FILTERS-DESIGN, 5j). A filter does not yet point at the document of its curriculum in the Bibliotheca. `get_orbis` of the assistants' connection does not show filters.
 
+## Stories (2027-01-02, not deployed yet)
+
+Built: the format `recreatio/orbis-story`, a world as one ZIP with its sounds and pictures, the player with voice, music and highlighted words, places kept on all devices, the author's view, the conversion of stories of a knowledge base, and both in the assistants' connection (`get_orbis`, `get_orbis_checks`, `check_import`). Decisions D112 to D119. No migration.
+
+Before deploying: the service and the website together. As soon as a world has a story, a website that is still open from before learns on but saves nothing as an author until it is reloaded.
+
+Not built: editing single steps on the screen (a story is changed by import, like a tower), stories in a lesson with a teacher, laboratories inside a story.
+
 ## Where things stand
 
 All nine stages of the order are done; the summary for the owner is [REPORT.md](REPORT.md) (German). Design: [ARCHITECTURE.md](ARCHITECTURE.md), reasons: [DECISIONS.md](DECISIONS.md), review log: [REVIEW-LOG.md](REVIEW-LOG.md), what had to keep working: [INVENTORY.md](INVENTORY.md).

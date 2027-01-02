@@ -24,8 +24,8 @@ internal static class OrbisReadChecks
         return o;
     }
 
-    private static Task<AiOrbisTools.OrbisResult> Read(AiAccess.Opened o, string? collection = null, string? region = null, string? tower = null, string? find = null, int offset = 0, int? limit = null, string[]? towers = null) =>
-        AiOrbisTools.ReadOrbisAsync(o, collection, region, tower, find, offset, limit, towers, default);
+    private static Task<AiOrbisTools.OrbisResult> Read(AiAccess.Opened o, string? collection = null, string? region = null, string? tower = null, string? find = null, int offset = 0, int? limit = null, string[]? towers = null, string? story = null) =>
+        AiOrbisTools.ReadOrbisAsync(o, collection, region, tower, find, offset, limit, towers, default, story);
 
     private static async Task<string> ErrorOf(Func<Task> run) { try { await run(); return ""; } catch (McpException e) { return e.Message; } }
 
@@ -71,6 +71,29 @@ internal static class OrbisReadChecks
         using (var said = JsonDocument.Parse((await ImportCheck.RunAsync("orbis-region", documents.ToJsonString(), null, "en", default)).Json)) check(said.RootElement.GetProperty("ok").GetBoolean(), "… and the list passes check_import");
         check((await ErrorOf(() => Read(o, towers: ["wedge", "nobody"]))).Contains("nobody", StringComparison.Ordinal), "a tower that is not there is named");
 
+        /* 2b. Stories. */
+        check(world.Stories is [{ Name: "night-rink", Sound: true, Questions.Count: 2 }] && world.Stories[0].Needs.SequenceEqual(["friction"]) && world.Stories[0].Introduces.SequenceEqual(["inertia"]), "overview: the stories with what they need, introduce and ask");
+        var told = await Read(o, story: "night-rink");
+        check(told.What == "story" && JsonNode.DeepEquals(told.Document, JsonNode.Parse(file.RootElement.GetProperty("story").GetRawText())), "a story: the export of the app");
+        check((await ErrorOf(() => Read(o, story: "nobody"))).Length > 0, "a story that is not there is said");
+        using (var said = JsonDocument.Parse((await ImportCheck.RunAsync("orbis-story", told.Document!.ToJsonString(), null, "en", default, orbisJson: AiOrbisTools.AroundOf(layer, false))).Json)) check(said.RootElement.GetProperty("ok").GetBoolean(), "… and passes check_import");
+        using (var packed = new MemoryStream())
+        {
+            using (var zip = new System.IO.Compression.ZipArchive(packed, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                void Put(string path, string text) { using var w = new StreamWriter(zip.CreateEntry(path).Open()); w.Write(text); }
+                Put("night/world.json", world.Document!.ToJsonString());
+                Put("night/regions/newton.json", stored["newton"].GetRawText());
+                Put("night/stories.json", told.Document!.ToJsonString());
+                foreach (var path in new[] { "media/rink.mp3", "media/rink.png", "media/01-rink.mp3", "media/02-lena.mp3" }) Put($"night/{path}", "x");
+            }
+            packed.Position = 0;
+            var (joined, beside, error) = AiMcpTools.ReadPackage(packed);
+            check(error is null && JsonNode.Parse(joined!)!.AsArray().Count == 3 && beside.Count == 4 && beside.Any(f => f.Path == "media/01-rink.mp3"), "a ZIP of a world: its documents as one import, its sounds by their path");
+            using var saidOfZip = JsonDocument.Parse((await ImportCheck.RunAsync("orbis-story", joined!, null, "en", default, packageFilesJson: JsonSerializer.Serialize(beside.Select(f => f.Path)))).Json);
+            check(saidOfZip.RootElement.GetProperty("messages").EnumerateArray().Any(m => m.GetProperty("text").GetString()!.Contains("media/03-grandfather.mp3", StringComparison.Ordinal)), "… and check_import names the sound that is missing in it");
+        }
+
         /* 3. Searching. */
         async Task<string> Where(string words) => string.Join(";", (await Read(o, find: words)).Towers.Select(t => $"{t.Name}={t.Found?.Split(':')[0]}"));
         check(await Where("A WEDGE") == "wedge=name or title" && await Where("steep push long") == "slope=slide why" && await Where("sledge snow") == "friction=question sledge" && await Where("zeppelin") == "", "search: title, slide, question, nothing");
@@ -92,7 +115,7 @@ internal static class OrbisReadChecks
 
         /* 5. What is open in the stored world. */
         var open = await AiOrbisTools.ChecksOfAsync(layer, null, 0, "en", default);
-        check(open.Total == 2 && open.Regions.Count == 2 && open.NextOffset is null && open.Regions.All(r => r.ErrorCount == 0), "checks: every region with towers, no error in a stored world");
+        check(open.Stories is null && open.Total == 2 && open.Regions.Count == 2 && open.NextOffset is null && open.Regions.All(r => r.ErrorCount == 0), "checks: every region with towers, no error in a stored world");
         var one = await AiOrbisTools.ChecksOfAsync(layer, "ramps", 0, "pl", default);
         check(one.Regions is [{ Region: "ramps", Towers: 2, WarningCount: > 0 }], "checks: one region; a tower of three minutes is a warning");
 

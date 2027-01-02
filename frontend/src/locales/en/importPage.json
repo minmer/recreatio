@@ -112,6 +112,7 @@
     "orbis-region": "An Orbis region with towers",
     "orbis-tower": "One Orbis tower",
     "orbis-filter": "Filters of an Orbis world",
+    "orbis-story": "Stories of an Orbis world",
     "knowledge-base": "A knowledge base",
     "knowledge-forms": "Forms for adding knowledge",
     "learn-progress": "Learning progress",
@@ -238,7 +239,9 @@
     "needsBase": "These documents add to the world “{name}”, which you do not have yet. Import that one first.",
     "shelf": "The texts name a Lexicon or library that is not chosen yet.",
     "shelfGo": "Choose it now",
-    "infos": "Good to know: {count}"
+    "infos": "Good to know: {count}",
+    "drawingRefused": "These drawings cannot be read and were left out: {list}",
+    "drawingCleaned": "Something unsafe was taken out of these drawings: {list}"
   },
   "steps": {
     "title": "In this order",

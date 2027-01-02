@@ -1,6 +1,6 @@
 # Orbis: what an author writes (contract for import and export)
 
-Four documents: the world's data, one region, one tower, and filters (what belongs to a class or a topic). Shares and losses are percent. Names are lower-case letters, digits and `-`,
+Five documents: the world's data, one region, one tower, filters (what belongs to a class or a topic), and stories. All of them together with sounds and pictures fit into one ZIP. Shares and losses are percent. Names are lower-case letters, digits and `-`,
 unique per layer (towers, regions) or per tower (groups, questions, entrances, slides, bridges, pictures). Computed values never appear and are
 refused by name (`height`, `position`, `reach`).
 **The world's `title` is only a suggestion for something new; a world that exists keeps its name** (the owner renames it by hand; the short name stays).
@@ -88,6 +88,37 @@ refused by name (`height`, `position`, `reach`).
 - Stored beside `says` is a `text` made from it (`content/says.ts`): the board as it is at the end, then every sentence once. Search, print, the copy for assistants and an older app read that one. The export leaves it out.
 - Errors: a name that is not in the picture, something shown without a picture, a picture that does not exist or cannot be drawn. Warnings: something no sentence names, something hidden that was not there, more than 3 things with one sentence, more than 140 characters, more gone than left at the end. Each with the slide, the number of the sentence and its first words.
 - If the base changes a picture and a sentence of the layer above names a thing that is gone, the sentence is still said, the thing is passed over, and the next import of that slide says it as an error.
+
+**Stories** (`recreatio/orbis-story`; D112 to D119). They stand beside the towers and belong to regions, towers or groups:
+
+```jsonc
+{ "format": "recreatio/orbis-story", "version": 1, "part": "orbis", "collection": "physics", "state": 12,
+  "stories": [ { "name": "night-rink", "title": "Night at the rink", "says": "Lena’s puck will not stop.", "minutes": 4,
+    "regions": ["newton"], "towers": ["inertia"], "groups": ["inertia/law"],
+    "needs": { "towers": ["friction"] }, "introduces": { "groups": ["inertia/law"] }, "start": "rink", "pause": 1,
+    "media": [ { "name": "noise", "package": "media/noise.mp3", "title": "The rink at night", "duration": 90 } ],
+    "steps": [
+      { "name": "rink", "text": "The rink is empty.", "audio": "media/01.mp3", "sync": [ { "t": [0, 1.4], "text": "The rink is empty." } ], "music": "noise" },
+      { "name": "ask", "question": "inertia/no-force", "right": "yes", "wrong": "no" },
+      { "name": "yes", "text": "**Lena:** Of course!", "next": "stop" },
+      { "name": "no", "text": "Nothing rubs out there.", "next": "stop" },
+      { "name": "stop", "type": "choice", "options": [ { "name": "wait", "text": "Just wait", "to": null, "add": { "patience": 1 } }, { "name": "rough", "text": "Roughen the ice", "to": "yes" } ] } ],
+    "remove": { "steps": ["old"], "media": ["old-noise"] } } ],
+  "remove": { "stories": ["old-story"] } }
+```
+
+- **Steps:** `show`, `line`, `question`, `choice`, `condition`, `set`, `end`. Without `type` it follows from the fields. Who speaks stands in the text, with a colon (`**Lena:** …`); `speaker`, a line above the words, is there for stories that come from elsewhere.
+- **Ways out:** `next` of a slide, a line and `set`; `right`, `wrong`, `partial` of a question, else its `next` (`partial`, left out, goes the way of `wrong`); `to` of an option; `yes`, `no` of a condition. `null` ends the story. Where a **new** step names none, it leads to the next in the list, the last one to the end. Several ways may lead to one step.
+- **Conditions** (`when`, one or a list of which all must hold): `{ value, is | atLeast | atMost }`, `{ step, is }`, `{ visited }`, `{ group, atLeast | atMost }` in percent, `{ tower, won }`, `{ any: […] }`, `{ not: […] }`. A value never set counts as 0, false or empty.
+- **Questions** are questions of towers, `tower/question`, also of a layer beneath. They are never written in the story. `predict: true`: a guess, no answer is stored. What is chosen in a `choice` is never an answer.
+- **Media:** `audio` (one file for each step), `music`, `video`, `image` take the name of an entry of `media` or directly the path in the ZIP. At most 50 MB a file. `piece` plays a stretch of a file, `sync` says which words are spoken when, `syncFile` reads the same from a WebVTT file in the ZIP.
+- **A file that is not there** is a warning (`mediaWaits`); the story is saved and silent there. Once stored, a file stays until another one comes with the same path or the medium is removed.
+- **Partial documents** as everywhere: a step or medium that is not named stays. A learner's place follows the names of the steps; `was` renames a step and everything that leads there.
+- **Errors:** a step, question or medium that does not exist, a result a step cannot have, steps from which the story never ends, a file of the wrong kind, a question that is deleted while a story asks it. **Warnings:** steps nobody reaches, the same question twice on one way, a picture without `alt`, words in `sync` that are not in the text, a story that belongs nowhere, files nobody names.
+
+**One ZIP** (`import/zip.ts`): `world.json`, `regions/<name>.json`, `filters.json`, `stories.json`, `media/…`. Each may be missing and every `*.json` counts wherever it lies; packed as one folder is fine too. All documents are one import. The export on the author's page writes the same, with the pictures of slides and of stories; export → import changes nothing. Where a picture of a slide lies is said by `image.package`. SVG files are cleaned as everywhere in the app.
+
+**Stories of a knowledge base:** a course document (`recreatio.cogita.course`) with `episodes` that play a flow is turned into `orbis-story` by `import/cogitaStory.ts`, alone or in its ZIP. Names, slides, dialogue, ways, choices, conditions, values, media and times come along; a question goes into the tower of the same name, which must be there. What has no counterpart (laboratory, checkpoint of a class) is passed over and named (`storyLeft`).
 
 Checked over the whole stack before anything is saved: circles in prerequisites and in covers, missing targets, groups without an
 independent question, incomplete entrances (no slides at all; no entrance), towers without a group, share outside 1 to 100, mistakes that

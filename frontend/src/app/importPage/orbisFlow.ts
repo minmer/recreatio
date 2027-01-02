@@ -22,6 +22,14 @@ import { readByEverybody } from '../orbis/store/openness';
 import { planState } from '../orbis/store/planState';
 import { commit, takeBack, type Saved, type SayStep } from '../orbis/store/save';
 
+/** What came with the documents in a ZIP (`orbis/import/zip.ts`): the files by their path, and what was done to drawings. */
+export interface Along { readonly media: ReadonlyMap<string, Blob>; readonly cleaned: readonly string[]; readonly refused: readonly string[] }
+/** Several ZIPs of one import. */
+export function together(list: readonly (Along | undefined)[]): Along | undefined {
+  const all = [...new Set(list.filter((a) => a !== undefined))];
+  return all.length < 2 ? all[0] : { media: new Map(all.flatMap((a) => [...a.media])), cleaned: all.flatMap((a) => a.cleaned), refused: all.flatMap((a) => a.refused) };
+}
+
 /** What the documents say about the world they are for. */
 export interface Said {
   /** The collection they name; `null`: none does. */
@@ -95,8 +103,8 @@ export async function openWorld(ring: Ring | null, id: LayerId): Promise<Opened 
   return 'fault' in got ? { fault: faultText(got.fault) } : { stack: got.stack };
 }
 
-export const planInto = (texts: readonly string[], stack: Stack, others?: () => Promise<readonly Layer[]>, titles?: Readonly<Record<string, string>>): Promise<Plan> =>
-  plan(texts, planState(stack, new Contents(stack), others), titles === undefined ? {} : { titles });
+export const planInto = (texts: readonly string[], stack: Stack, others?: () => Promise<readonly Layer[]>, titles?: Readonly<Record<string, string>>, media?: ReadonlyMap<string, Blob>): Promise<Plan> =>
+  plan(texts, planState(stack, new Contents(stack), others), { ...(titles === undefined ? {} : { titles }), ...(media === undefined ? {} : { media }) });
 
 /** A layer that does not exist yet on a stack that does: only for looking. */
 function draftOn(under: Stack, said: Said): Stack {
@@ -111,9 +119,9 @@ function draftOn(under: Stack, said: Said): Stack {
 }
 
 /** A preview for a world that does not exist yet. `open`: it will lie where everybody reads; `under`: what it will lie on. */
-export const planForNew = (texts: readonly string[], said: Said, open = false, under: Stack | null = null): Promise<Plan> =>
-  under !== null ? planInto(texts, draftOn(under, said))
-    : plan(texts, emptyState(said.handle ?? 'world', said.world?.language ?? 'en', NEW, (library) => (library === NEW ? open : readByEverybody(library))));
+export const planForNew = (texts: readonly string[], said: Said, open = false, under: Stack | null = null, media?: ReadonlyMap<string, Blob>): Promise<Plan> =>
+  under !== null ? planInto(texts, draftOn(under, said), undefined, undefined, media)
+    : plan(texts, emptyState(said.handle ?? 'world', said.world?.language ?? 'en', NEW, (library) => (library === NEW ? open : readByEverybody(library))), media === undefined ? {} : { media });
 
 export type SaveResult =
   | { readonly kind: 'saved'; readonly layer: Layer }

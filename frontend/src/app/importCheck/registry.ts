@@ -86,10 +86,11 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   persons: checkPersons,
   'workspace-view': checkWorkspaceView,
   /* 2026-12-29 — Orbis: the world, a region with its towers, one tower, filters (`orbis/import/`), each checked by itself. */
-  'orbis-world': (doc, ctx) => checkOrbis(doc, 'world', ctx.orbis),
-  'orbis-region': (doc, ctx) => checkOrbis(doc, 'region', ctx.orbis),
-  'orbis-tower': (doc, ctx) => checkOrbis(doc, 'tower', ctx.orbis),
-  'orbis-filter': (doc, ctx) => checkOrbis(doc, 'filter', ctx.orbis),
+  'orbis-world': (doc, ctx) => checkOrbis(doc, 'world', ctx.orbis, ctx),
+  'orbis-region': (doc, ctx) => checkOrbis(doc, 'region', ctx.orbis, ctx),
+  'orbis-tower': (doc, ctx) => checkOrbis(doc, 'tower', ctx.orbis, ctx),
+  'orbis-filter': (doc, ctx) => checkOrbis(doc, 'filter', ctx.orbis, ctx),
+  'orbis-story': (doc, ctx) => checkOrbis(doc, 'story', ctx.orbis, ctx),
   /* 2026-12-25 (order „Circles”, package 5) — a whole set of circles: every part with its own check, per circle. */
   /* 2026-12-27 — the parts meet each other as in the app: a knowledge base of the set is laid out in memory (the given one first, when there is one), so the boards a sermon names are really looked up. */
   'collection-set': async (doc, ctx) => {

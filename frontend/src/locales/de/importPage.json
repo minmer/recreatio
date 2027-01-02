@@ -112,6 +112,7 @@
     "orbis-region": "Eine Orbis-Region mit Türmen",
     "orbis-tower": "Ein Orbis-Turm",
     "orbis-filter": "Filter einer Orbis-Welt",
+    "orbis-story": "Geschichten einer Orbis-Welt",
     "knowledge-base": "Eine Wissensbasis",
     "knowledge-forms": "Formulare zum Hinzufügen von Wissen",
     "learn-progress": "Lernfortschritt",
@@ -238,7 +239,9 @@
     "needsBase": "Diese Dokumente ergänzen die Welt „{name}“, die du noch nicht hast. Importiere diese zuerst.",
     "shelf": "Die Texte nennen ein Lexicon oder eine Bibliothek, die noch nicht gewählt ist.",
     "shelfGo": "Jetzt wählen",
-    "infos": "Gut zu wissen: {count}"
+    "infos": "Gut zu wissen: {count}",
+    "drawingRefused": "Diese Zeichnungen lassen sich nicht lesen und blieben weg: {list}",
+    "drawingCleaned": "Aus diesen Zeichnungen wurde etwas Unsicheres entfernt: {list}"
   },
   "steps": {
     "title": "In dieser Reihenfolge",

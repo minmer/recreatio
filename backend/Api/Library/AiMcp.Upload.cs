@@ -133,6 +133,7 @@ public sealed partial class AiMcpTools
             var course = top.FirstOrDefault(e => string.Equals(PackagePath(e.FullName), "course.json", StringComparison.OrdinalIgnoreCase))
                 ?? top.FirstOrDefault(e => string.Equals(PackagePath(e.FullName), "scriptorium.json", StringComparison.OrdinalIgnoreCase))
                 ?? (top.Count(e => e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) == 1 ? top.First(e => e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) : null);
+            if (!top.Any(e => PackagePath(e.FullName).ToLowerInvariant() is "course.json" or "scriptorium.json") && OrbisPackage(entries) is var (joined, beside)) return joined.Length > ImportCheck.MaxDocument ? (null, [], $"The documents have more than {ImportCheck.MaxDocument} characters together.") : (joined, beside, null);
             if (course is null) return (null, [], "The ZIP package has no course.json (a knowledge base) or scriptorium.json (a Scriptorium) at its top level — put the document there under that name.");
             if (course.Length > 4L * ImportCheck.MaxDocument) return (null, [], $"{PackagePath(course.FullName)} has more than {ImportCheck.MaxDocument} characters.");
             string text;
@@ -142,6 +143,23 @@ public sealed partial class AiMcpTools
             return (text, files, null);
         }
         catch (InvalidDataException) { return (null, [], "The file is not a readable ZIP package."); }
+    }
+
+    /// <summary>
+    /// 2027-01-02 — a world of Orbis (orbis/import/zip.ts): every JSON wherever it lies, all of them one import; the sounds and pictures beside them by
+    /// their path. <c>null</c>: no document of Orbis is among them.
+    /// </summary>
+    private static (string Joined, IReadOnlyList<PackageFile> Files)? OrbisPackage(List<ZipArchiveEntry> entries)
+    {
+        var real = entries.Select(e => (Entry: e, Path: PackagePath(e.FullName))).Where(x => !x.Path.StartsWith("__MACOSX/", StringComparison.OrdinalIgnoreCase) && !x.Path.Split('/')[^1].StartsWith('.')).ToList();
+        var root = real.Count == 0 ? "" : real[0].Path.Split('/')[0];
+        if (root is not ("media" or "regions" or "stories") && real.Count > 0 && real.All(x => x.Path.StartsWith($"{root}/", StringComparison.Ordinal))) real = real.Select(x => (x.Entry, x.Path[(root.Length + 1)..])).ToList();
+        var json = real.Where(x => x.Path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (json.Count == 0 || json.Sum(x => x.Entry.Length) > 4L * ImportCheck.MaxDocument) return null;
+        var texts = json.Select(x => ReadText(x.Entry).Trim()).ToList();
+        if (!texts.Any(t => t.Contains("recreatio/orbis-", StringComparison.Ordinal))) return null;
+        var joined = $"[{string.Join(",", texts.Select(t => t.StartsWith('[') && t.EndsWith(']') ? t[1..^1] : t).Where(t => t.Trim().Length > 0))}]";
+        return (joined, real.Except(json).Select(x => new PackageFile(x.Path, x.Entry.Length, IsVtt(x.Path) && x.Entry.Length <= MaxVtt ? ReadText(x.Entry) : null)).ToList());
     }
 
     private static string ReadText(ZipArchiveEntry entry)

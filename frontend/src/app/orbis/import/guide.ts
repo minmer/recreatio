@@ -5,7 +5,7 @@
 
 import { tFor } from '../../core/i18n';
 import { pretty } from '../../core/jsonTree';
-import { exampleAddition, exampleFilters, exampleRegion, exampleTower, exampleWorld } from './example';
+import { exampleAddition, exampleFilters, exampleRegion, exampleStory, exampleTower, exampleWorld } from './example';
 import { ERRORS, INFOS, WARNINGS } from './findings';
 
 const block = (doc: unknown): string => `\`\`\`json\n${pretty(doc)}\n\`\`\``;
@@ -17,5 +17,5 @@ const listed = (codes: readonly string[]): string => {
 
 export const orbisGuide = (text: string): string => text
   .replace('<!--orbis-world-->', () => block(exampleWorld())).replace('<!--orbis-region-->', () => block(exampleRegion())).replace('<!--orbis-tower-->', () => block(exampleTower()))
-  .replace('<!--orbis-filters-->', () => block(exampleFilters())).replace('<!--orbis-infos-->', told)
+  .replace('<!--orbis-filters-->', () => block(exampleFilters())).replace('<!--orbis-story-->', () => block(exampleStory())).replace('<!--orbis-infos-->', told)
   .replace('<!--orbis-addition-->', () => block(exampleAddition())).replace('<!--orbis-errors-->', () => listed(ERRORS)).replace('<!--orbis-warnings-->', () => listed(WARNINGS));

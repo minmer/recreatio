@@ -155,6 +155,36 @@
     "piece": "3ec2ae09324cbce4857a0167ce6fefc9c661a971bba977b8634bbb4ba29f58b4"
    }
   ],
+  "stories": [
+   {
+    "id": "night-rink",
+    "name": "night-rink",
+    "title": "Night at the rink",
+    "says": "Lena’s puck will not stop where it should. Her grandfather knows why.",
+    "regions": [
+     "newton"
+    ],
+    "towers": [
+     "inertia"
+    ],
+    "groups": [],
+    "needs": [
+     "friction"
+    ],
+    "introduces": [
+     "inertia"
+    ],
+    "steps": 10,
+    "questions": [
+     "inertia/no-force",
+     "friction/sledge"
+    ],
+    "minutes": 4,
+    "sound": true,
+    "print": "5cdc48342cbd952a",
+    "piece": "e9933ee1118f83338b7677a8ec0c349d8e25b9221c6c7d3f8cc3426eb04495c0"
+   }
+  ],
   "buildsOn": []
  },
  "pieces": [
@@ -165,6 +195,10 @@
   {
    "hash": "8f4a952987a5a9ecdfd7524ec0939901fd4657383f85a3d921f94a7839cb65e0",
    "json": "{\"towers\":[{\"id\":\"motion-id:4\",\"tower\":{\"name\":\"steady-motion\",\"title\":\"Steady motion\",\"minutes\":5,\"slides\":[{\"name\":\"what\",\"text\":\"Motion is **steady** when a thing covers equal distances in equal times, along a straight line.\\n\\nIts speed is the distance divided by the time.\"}],\"entrances\":[{\"name\":\"start\",\"needs\":[]}],\"groups\":[{\"name\":\"speed\",\"title\":\"Finds the speed\"},{\"name\":\"steady\",\"title\":\"Recognises steady motion\"}],\"questions\":[{\"name\":\"bike\",\"groups\":[\"speed\"],\"ask\":{\"form\":\"number\",\"prompt\":\"A bike covers 30 metres in 6 seconds, always equally fast. What is its speed?\",\"answers\":[\"5\"],\"unit\":\"m/s\"},\"mistakes\":[{\"answer\":180,\"loses\":{\"speed\":80}},{\"answer\":0.2,\"loses\":{\"speed\":60}}]},{\"name\":\"which-is-steady\",\"groups\":[\"steady\"],\"ask\":{\"form\":\"one\",\"prompt\":\"Each covers 20 metres. Which motion is steady?\",\"options\":[\"10 m in 2 s, then 10 m in 2 s\",\"10 m in 2 s, then 10 m in 1 s\",\"10 m in 1 s, then 10 m in 2 s\"],\"correct\":0},\"mistakes\":[{\"answer\":\"10 m in 2 s, then 10 m in 1 s\",\"loses\":{\"steady\":80}},{\"answer\":\"10 m in 1 s, then 10 m in 2 s\",\"loses\":{\"steady\":80}}]}]}},{\"id\":\"motion-id:5\",\"tower\":{\"name\":\"friction\",\"title\":\"Friction\",\"minutes\":5,\"slides\":[{\"name\":\"what\",\"text\":\"Where two surfaces rub, **friction** acts against the motion. The rougher the surfaces, the stronger it is; on ice it is weak.\"}],\"entrances\":[{\"name\":\"start\",\"needs\":[]}],\"groups\":[{\"name\":\"against\",\"title\":\"Knows which way friction acts\"}],\"questions\":[{\"name\":\"sledge\",\"groups\":[\"against\"],\"ask\":{\"form\":\"one\",\"prompt\":\"A sledge glides to the right over snow. Which way does friction act on it?\",\"options\":[\"to the left\",\"to the right\",\"downwards\"],\"correct\":0},\"mistakes\":[{\"answer\":\"to the right\",\"loses\":{\"against\":90}},{\"answer\":\"downwards\",\"loses\":{\"against\":70}}]}]}},{\"id\":\"motion-id:6\",\"tower\":{\"name\":\"inertia\",\"title\":\"Inertia\",\"minutes\":6,\"slides\":[{\"name\":\"law\",\"text\":\"As long as no net force acts on a thing, it keeps its motion: at rest it stays at rest, moving it goes on **straight ahead and equally fast**.\"}],\"entrances\":[{\"name\":\"from-motion\",\"title\":\"From steady motion\",\"needs\":[\"steady-motion\"],\"slides\":[{\"name\":\"no-cause\",\"text\":\"You know steady motion. What keeps it going? Nothing has to.\"}]},{\"name\":\"from-friction\",\"title\":\"From friction\",\"needs\":[\"friction\"],\"slides\":[{\"name\":\"less-and-less\",\"text\":\"The smoother the ice, the farther the puck glides. Think friction away altogether: why should it ever stop?\"}]}],\"groups\":[{\"name\":\"law\",\"title\":\"States the law of inertia\"},{\"name\":\"everyday\",\"title\":\"Finds inertia in everyday life\"}],\"questions\":[{\"name\":\"no-force\",\"groups\":[\"law\"],\"ask\":{\"form\":\"one\",\"prompt\":\"A probe flies through empty space with its engine off, and nothing pulls on it. What does it do?\",\"options\":[\"It keeps its speed\",\"It slowly stops\",\"It gets faster\"],\"correct\":0},\"mistakes\":[{\"answer\":\"It slowly stops\",\"loses\":{\"law\":90}},{\"answer\":\"It gets faster\",\"loses\":{\"law\":70}}]},{\"name\":\"bus\",\"groups\":[\"everyday\"],\"ask\":{\"form\":\"one\",\"prompt\":\"A bus brakes hard and the people standing in it tip forwards. Why?\",\"options\":[\"Their bodies keep moving\",\"A force pushes them on\",\"The bus rolls backwards\"],\"correct\":0},\"mistakes\":[{\"answer\":\"A force pushes them on\",\"loses\":{\"everyday\":80}},{\"answer\":\"The bus rolls backwards\",\"loses\":{\"everyday\":50}}]},{\"name\":\"puck\",\"groups\":[\"law\",\"everyday\"],\"covers\":{\"steady-motion/speed\":60,\"friction/against\":50},\"ask\":{\"form\":\"one\",\"prompt\":\"A puck slides over rough ice, 12 metres in 2 seconds. At that moment the ice becomes perfectly smooth. How far does it slide in the next 3 seconds?\",\"options\":[\"less than 18 m\",\"exactly 18 m\",\"more than 18 m\",\"no metre at all\"],\"correct\":0,\"explanation\":\"Friction acted against the motion, so after 2 seconds the puck is slower than its average of 6 m/s. From then on it keeps that lower speed.\"},\"mistakes\":[{\"answer\":\"exactly 18 m\",\"loses\":{\"everyday\":40}},{\"answer\":\"more than 18 m\",\"loses\":{\"law\":50}},{\"answer\":\"no metre at all\",\"loses\":{\"law\":90,\"everyday\":60}}]}],\"bridges\":[{\"name\":\"to-friction\",\"to\":\"friction\",\"slides\":[{\"name\":\"why-it-stops\",\"text\":\"In everyday life everything stops at last. That is friction, not a missing push.\"}]}],\"rests\":[{\"on\":\"lex:inertia\",\"role\":\"explains\"}]}}]}"
+  },
+  {
+   "hash": "e9933ee1118f83338b7677a8ec0c349d8e25b9221c6c7d3f8cc3426eb04495c0",
+   "json": "{\"story\":{\"name\":\"night-rink\",\"title\":\"Night at the rink\",\"says\":\"Lena’s puck will not stop where it should. Her grandfather knows why.\",\"minutes\":4,\"regions\":[\"newton\"],\"towers\":[\"inertia\"],\"needs\":{\"towers\":[\"friction\"]},\"introduces\":{\"towers\":[\"inertia\"]},\"start\":\"rink\",\"pause\":1,\"media\":[{\"name\":\"rink-noise\",\"title\":\"The rink at night\",\"mime\":\"audio/mpeg\",\"duration\":90,\"package\":\"media/rink.mp3\"},{\"name\":\"rink-picture\",\"mime\":\"image/png\",\"package\":\"media/rink.png\"},{\"name\":\"01-rink\",\"mime\":\"audio/mpeg\",\"package\":\"media/01-rink.mp3\"},{\"name\":\"02-lena\",\"mime\":\"audio/mpeg\",\"package\":\"media/02-lena.mp3\"},{\"name\":\"03-grandfather\",\"mime\":\"audio/mpeg\",\"package\":\"media/03-grandfather.mp3\"}],\"steps\":[{\"name\":\"rink\",\"type\":\"show\",\"title\":\"After closing time\",\"text\":\"The rink is empty. The ice has just been smoothed.\",\"image\":\"rink-picture\",\"alt\":\"An empty ice rink at night, one lamp above the goal.\",\"audio\":\"01-rink\",\"music\":\"rink-noise\",\"sync\":[{\"t\":[0,1.4],\"text\":\"The rink is empty.\"},{\"t\":[1.4,3.2],\"text\":\"The ice has just been smoothed.\"}],\"next\":\"lena\"},{\"name\":\"lena\",\"type\":\"show\",\"text\":\"**Lena:** I only touched the puck. Why does it not stop?\",\"audio\":\"02-lena\",\"next\":\"ask-probe\"},{\"name\":\"ask-probe\",\"type\":\"question\",\"text\":\"**Grandfather:** First think of something without any ice at all.\",\"audio\":\"03-grandfather\",\"question\":\"inertia/no-force\",\"next\":\"yes\",\"right\":\"yes\",\"wrong\":\"no\"},{\"name\":\"yes\",\"type\":\"show\",\"text\":\"**Grandfather:** Exactly. Nothing has to push it on.\",\"next\":\"what-now\"},{\"name\":\"no\",\"type\":\"show\",\"text\":\"**Grandfather:** What should slow it down out there? There is nothing that rubs.\",\"next\":\"what-now\"},{\"name\":\"what-now\",\"type\":\"choice\",\"text\":\"**Lena:** And how do I get it to stop?\",\"options\":[{\"name\":\"wait\",\"text\":\"Just wait\",\"to\":\"waiting\",\"add\":{\"patience\":1}},{\"name\":\"rough\",\"text\":\"Roughen the ice\",\"to\":\"guess\",\"set\":{\"rough\":true}}],\"once\":true},{\"name\":\"waiting\",\"type\":\"show\",\"text\":\"They wait. The puck glides to the boards, bounces back and glides on.\",\"next\":\"what-now\"},{\"name\":\"guess\",\"type\":\"question\",\"text\":\"**Grandfather:** Then tell me first which way the rough snow acts.\",\"question\":\"friction/sledge\",\"next\":\"patient\"},{\"name\":\"patient\",\"type\":\"condition\",\"when\":[{\"value\":\"patience\",\"atLeast\":1}],\"next\":\"long-night\",\"yes\":\"long-night\",\"no\":\"end-slide\"},{\"name\":\"long-night\",\"type\":\"show\",\"text\":\"**Lena:** So waiting was no help at all.\",\"next\":\"end-slide\"},{\"name\":\"end-slide\",\"type\":\"show\",\"text\":\"Lena scratches the ice with her skate. The puck runs into the rough patch, becomes slower and lies still.\",\"music\":null,\"rest\":\"The puck lies still\",\"next\":\"end\"},{\"name\":\"end\",\"type\":\"end\"}]}}"
   }
  ],
  "regions": [
@@ -621,5 +655,193 @@
     }
    ]
   }
- ]
+ ],
+ "story": {
+  "format": "recreatio/orbis-story",
+  "version": 1,
+  "part": "orbis",
+  "collection": "motion",
+  "state": 1,
+  "stories": [
+   {
+    "name": "night-rink",
+    "title": "Night at the rink",
+    "says": "Lena’s puck will not stop where it should. Her grandfather knows why.",
+    "minutes": 4,
+    "regions": [
+     "newton"
+    ],
+    "towers": [
+     "inertia"
+    ],
+    "needs": {
+     "towers": [
+      "friction"
+     ]
+    },
+    "introduces": {
+     "towers": [
+      "inertia"
+     ]
+    },
+    "start": "rink",
+    "pause": 1,
+    "media": [
+     {
+      "name": "rink-noise",
+      "title": "The rink at night",
+      "mime": "audio/mpeg",
+      "duration": 90,
+      "package": "media/rink.mp3"
+     },
+     {
+      "name": "rink-picture",
+      "mime": "image/png",
+      "package": "media/rink.png"
+     },
+     {
+      "name": "01-rink",
+      "mime": "audio/mpeg",
+      "package": "media/01-rink.mp3"
+     },
+     {
+      "name": "02-lena",
+      "mime": "audio/mpeg",
+      "package": "media/02-lena.mp3"
+     },
+     {
+      "name": "03-grandfather",
+      "mime": "audio/mpeg",
+      "package": "media/03-grandfather.mp3"
+     }
+    ],
+    "steps": [
+     {
+      "name": "rink",
+      "type": "show",
+      "title": "After closing time",
+      "text": "The rink is empty. The ice has just been smoothed.",
+      "image": "rink-picture",
+      "alt": "An empty ice rink at night, one lamp above the goal.",
+      "audio": "01-rink",
+      "music": "rink-noise",
+      "sync": [
+       {
+        "t": [
+         0,
+         1.4
+        ],
+        "text": "The rink is empty."
+       },
+       {
+        "t": [
+         1.4,
+         3.2
+        ],
+        "text": "The ice has just been smoothed."
+       }
+      ],
+      "next": "lena"
+     },
+     {
+      "name": "lena",
+      "type": "show",
+      "text": "**Lena:** I only touched the puck. Why does it not stop?",
+      "audio": "02-lena",
+      "next": "ask-probe"
+     },
+     {
+      "name": "ask-probe",
+      "type": "question",
+      "text": "**Grandfather:** First think of something without any ice at all.",
+      "audio": "03-grandfather",
+      "question": "inertia/no-force",
+      "next": "yes",
+      "right": "yes",
+      "wrong": "no"
+     },
+     {
+      "name": "yes",
+      "type": "show",
+      "text": "**Grandfather:** Exactly. Nothing has to push it on.",
+      "next": "what-now"
+     },
+     {
+      "name": "no",
+      "type": "show",
+      "text": "**Grandfather:** What should slow it down out there? There is nothing that rubs.",
+      "next": "what-now"
+     },
+     {
+      "name": "what-now",
+      "type": "choice",
+      "text": "**Lena:** And how do I get it to stop?",
+      "options": [
+       {
+        "name": "wait",
+        "text": "Just wait",
+        "to": "waiting",
+        "add": {
+         "patience": 1
+        }
+       },
+       {
+        "name": "rough",
+        "text": "Roughen the ice",
+        "to": "guess",
+        "set": {
+         "rough": true
+        }
+       }
+      ],
+      "once": true
+     },
+     {
+      "name": "waiting",
+      "type": "show",
+      "text": "They wait. The puck glides to the boards, bounces back and glides on.",
+      "next": "what-now"
+     },
+     {
+      "name": "guess",
+      "type": "question",
+      "text": "**Grandfather:** Then tell me first which way the rough snow acts.",
+      "question": "friction/sledge",
+      "next": "patient"
+     },
+     {
+      "name": "patient",
+      "type": "condition",
+      "when": [
+       {
+        "value": "patience",
+        "atLeast": 1
+       }
+      ],
+      "next": "long-night",
+      "yes": "long-night",
+      "no": "end-slide"
+     },
+     {
+      "name": "long-night",
+      "type": "show",
+      "text": "**Lena:** So waiting was no help at all.",
+      "next": "end-slide"
+     },
+     {
+      "name": "end-slide",
+      "type": "show",
+      "text": "Lena scratches the ice with her skate. The puck runs into the rough patch, becomes slower and lies still.",
+      "music": null,
+      "rest": "The puck lies still",
+      "next": "end"
+     },
+     {
+      "name": "end",
+      "type": "end"
+     }
+    ]
+   }
+  ]
+ }
 }

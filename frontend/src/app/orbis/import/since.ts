@@ -3,7 +3,7 @@
  * reaches back as far as imports are kept (`UNDO_KEPT`); what is older, or cannot be read any more, is said to be unknown.
  */
 
-import { CHUNK_KIND, FILTER_KIND, REGION_KIND, WORLD_KIND, type ChunkEntry, type RegionEntry, type SkeletonRow, type TowerContent, type WorldEntry } from '../content/content';
+import { CHUNK_KIND, FILTER_KIND, REGION_KIND, STORY_KIND, WORLD_KIND, type ChunkEntry, type RegionEntry, type SkeletonRow, type TowerContent, type WorldEntry } from '../content/content';
 import { layerOf } from '../core/ids';
 import type { RegionId, TowerId } from '../core/types';
 import { storedFilter } from '../store/readFilter';
@@ -18,6 +18,7 @@ export interface Since {
   readonly towers: ReadonlyMap<TowerId, string>;
   /** By the id of their entry. */
   readonly filters: ReadonlyMap<string, string>;
+  readonly stories: ReadonlyMap<string, string>;
   readonly world: boolean;
   /** Everything is in it. */
   readonly complete: boolean;
@@ -28,7 +29,7 @@ export async function changedSince(state: PlanState, from: number): Promise<Sinc
   const { own, world } = state;
   const L = world.id;
   const now = own.world.data.state;
-  const nothing: Since = { from, now, regions: new Map(), towers: new Map(), filters: new Map(), world: false, complete: false };
+  const nothing: Since = { from, now, regions: new Map(), towers: new Map(), filters: new Map(), stories: new Map(), world: false, complete: false };
   /* The newest first; the oldest one after that state has the last word on how an entry stood. */
   const later = own.imports.filter((i) => i.data.to > from).sort((a, b) => b.data.to - a.data.to);
   const oldest = later[later.length - 1];
@@ -61,13 +62,15 @@ export async function changedSince(state: PlanState, from: number): Promise<Sinc
     const said = (r: SkeletonRow | undefined): unknown => (r === undefined ? null : [r.name, r.title, r.minutes, r.ways, r.groups]);
     for (const id of new Set([...then.rows.keys(), ...rows.keys()])) if (layerOf(id) === L && !same(said(then.rows.get(id)), said(rows.get(id)))) towers.set(id, names.get(id) ?? id);
     const plain = (w: WorldEntry | null): unknown => (w === null ? null : [w.title, w.language, w.audience, w.viewpoint, w.spacing ?? null, w.cityLevel ?? null, w.shelves]);
-    const filters = new Map<string, string>();
+    const filters = new Map<string, string>(), stories = new Map<string, string>();
     for (const [id, one] of before) {
       const { kind, data } = (one ?? {}) as { readonly kind?: string; readonly data?: Record<string, unknown> };
+      const told = own.stories.get(id)?.data;
+      if (kind === STORY_KIND ? !same(told ?? null, bare(data)) : told !== undefined) stories.set(id, told?.name ?? String(data?.name ?? id));
       const present = own.filters.get(id)?.data;
       if (kind === FILTER_KIND ? !same(present === undefined ? null : storedFilter(present, L), bare(data)) : present !== undefined) filters.set(id, present?.name ?? String(data?.name ?? id));
     }
-    return { from, now, regions, towers, filters, world: then.world !== null && !same(plain(then.world), plain(own.world.data)), complete: oldest.data.from <= from };
+    return { from, now, regions, towers, filters, stories, world: then.world !== null && !same(plain(then.world), plain(own.world.data)), complete: oldest.data.from <= from };
   } catch { return nothing; }
 }
 

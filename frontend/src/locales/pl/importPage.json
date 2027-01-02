@@ -124,6 +124,7 @@
     "orbis-region": "Region Orbis z wieżami",
     "orbis-tower": "Jedna wieża Orbis",
     "orbis-filter": "Filtry świata Orbis",
+    "orbis-story": "Opowieści świata Orbis",
     "knowledge-base": "Baza wiedzy",
     "knowledge-forms": "Formularze dodawania wiedzy",
     "learn-progress": "Postępy w nauce",
@@ -256,7 +257,9 @@
     "needsBase": "Te dokumenty uzupełniają świat „{name}”, którego jeszcze nie masz. Najpierw go zaimportuj.",
     "shelf": "Teksty wskazują Lexicon lub bibliotekę, których jeszcze nie wybrano.",
     "shelfGo": "Wybierz teraz",
-    "infos": "Warto wiedzieć: {count}"
+    "infos": "Warto wiedzieć: {count}",
+    "drawingRefused": "Tych rysunków nie da się odczytać, pominięto je: {list}",
+    "drawingCleaned": "Z tych rysunków usunięto coś niebezpiecznego: {list}"
   },
   "steps": {
     "title": "W tej kolejności",

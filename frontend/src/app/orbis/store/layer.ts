@@ -10,7 +10,7 @@ import {
   createLibraryAs, deleteLibrary, libraryNameWith, loadLibraries, newest, openLibraries, ORBIS_KIND, orbisRows, putEntries, sealEntry, type OpenLibrary, type SealedEntry
 } from '../../library/library';
 import {
-  CHUNK_KIND, FILTER_KIND, IMPORT_KIND, ORIGIN_KIND, REGION_KIND, WORLD_KIND, type ChunkEntry, type FilterEntry, type RegionEntry, type SkeletonFile, type SkeletonRow, type Words, type WorldEntry
+  CHUNK_KIND, FILTER_KIND, IMPORT_KIND, ORIGIN_KIND, REGION_KIND, STORY_KIND, WORLD_KIND, type ChunkEntry, type FilterEntry, type RegionEntry, type SkeletonFile, type SkeletonRow, type StoryEntry, type Words, type WorldEntry
 } from '../content/content';
 import type { LayerId, RegionId } from '../core/types';
 import { accessTo, visitorAccess, type Access } from './access';
@@ -21,6 +21,7 @@ import { askByName, fallenBehind, higher, settled, type Behind, type Floor } fro
 import { readChunk, readImport, readRegion, readWorld, type StoredImport } from './read';
 import { readSkeleton } from './readContent';
 import { readFilter } from './readFilter';
+import { readStory } from './readStory';
 import { openRows, type RawEntry } from './rows';
 
 export type { RawEntry };
@@ -51,6 +52,8 @@ export interface Layer {
   readonly chunks: ReadonlyMap<string, Stored<ChunkEntry>>;
   /** By entry id, which is the id of the filter; the oldest first, which is the author's order. */
   readonly filters: ReadonlyMap<string, Stored<FilterEntry>>;
+  /** By entry id, which is the id of the story; the oldest first. */
+  readonly stories: ReadonlyMap<string, Stored<StoryEntry>>;
   /** The newest first. Empty for visitors. */
   readonly imports: readonly Stored<StoredImport>[];
   /** The towers of its own regions, by region id. */
@@ -73,6 +76,7 @@ function understood(library: string, raw: ReadonlyMap<string, RawEntry>) {
   const regions = new Map<RegionId, Stored<RegionEntry>>();
   const chunks = new Map<string, Stored<ChunkEntry>>();
   const filters = new Map<string, Stored<FilterEntry>>();
+  const stories = new Map<string, Stored<StoryEntry>>();
   const imports: Stored<StoredImport>[] = [];
   /* In the order of their ids (their age), so that every device leaves out the same one of two. */
   for (const one of [...raw.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
@@ -91,13 +95,14 @@ function understood(library: string, raw: ReadonlyMap<string, RawEntry>) {
     } else if (one.kind === CHUNK_KIND) { const d = known = readChunk(one.data); if (d !== null) chunks.set(one.id, as(d)); }
     else if (one.kind === IMPORT_KIND) { const d = known = readImport(one.data, miss); if (d !== null) imports.push(as(d)); }
     else if (one.kind === FILTER_KIND) { const d = known = readFilter(one.data, library, miss); if (d !== null) filters.set(one.id, as(d)); }
+    else if (one.kind === STORY_KIND) { const d = known = readStory(one.data, miss); if (d !== null) stories.set(one.id, as(d)); }
     else if (one.kind === ORIGIN_KIND) known = one.data;
     else { faults.push({ code: 'newer', ...about }); continue; }
     if (known === null) faults.push({ code: 'broken', ...about });
   }
   if (worlds.length > 1) faults.push({ code: 'twoWorlds', library, entry: worlds[1]!.id });
   imports.sort((a, b) => b.data.to - a.data.to || (a.id < b.id ? 1 : -1));
-  return { world: worlds[0], regions, chunks, filters, imports, faults };
+  return { world: worlds[0], regions, chunks, filters, stories, imports, faults };
 }
 
 export interface LayerParts {

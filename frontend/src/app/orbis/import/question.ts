@@ -4,7 +4,7 @@
  */
 
 import { isObject } from '../../core/jsonKit';
-import type { QuestionContent } from '../content/content';
+import type { QuestionContent, Sound } from '../content/content';
 import { evenShare } from '../core/covers';
 import type { GroupId, TowerId } from '../core/types';
 import { mistakeKey } from '../questions/answerKey';
@@ -66,7 +66,7 @@ export class Questions {
 
     /* A question that is broken has no wrong answers yet: said once is enough. */
     const mistakes = problems.length > 0 ? [] : d.mistakes === undefined ? this.kept(old, d, ask, direct) : await this.mistakes(d, ask, direct, old, here);
-    return direct.length === 0 ? null : { n, name: d.name, direct, covers, mistakes, ask };
+    return direct.length === 0 ? null : { n, name: d.name, direct, covers, mistakes, ask, ...(old?.audio === undefined ? {} : { audio: old.audio }) };
   }
 
   /** The id of a group; what an export called gone stays as it is if it stood here before. */
@@ -131,10 +131,11 @@ export class Questions {
 
 }
 
+export const soundJson = (s: Sound): Record<string, unknown> => ({ package: s.package, ...(s.words === undefined ? {} : { words: s.words }) });
 export const shown = (answer: unknown): string => (typeof answer === 'string' ? answer : isObject(answer) || Array.isArray(answer) ? JSON.stringify(answer) : String(answer));
 
-/** Back to JSON. */
-export async function questionJson(q: QuestionContent, nameOf: (id: GroupId) => Promise<string>): Promise<Record<string, unknown>> {
+/** Back to JSON. `sound`: what is written for its sound. */
+export async function questionJson(q: QuestionContent, nameOf: (id: GroupId) => Promise<string>, sound: (s: Sound) => Record<string, unknown> = soundJson): Promise<Record<string, unknown>> {
   const shares = async (list: Iterable<readonly [GroupId, number]>): Promise<Record<string, number>> => {
     const out: Record<string, number> = {};
     for (const [g, s] of list) out[await nameOf(g)] = percentOf(s);
@@ -145,6 +146,6 @@ export async function questionJson(q: QuestionContent, nameOf: (id: GroupId) => 
   const mistakes: Record<string, unknown>[] = [];
   for (const m of q.mistakes) mistakes.push({ answer: authoredAnswer(m.answer, q.ask.form), loses: await shares(Object.entries(m.loss)) });
   return {
-    name: q.name, groups, ...(q.covers.length === 0 ? {} : { covers: await shares(q.covers) }), ask: q.ask, ...(mistakes.length === 0 ? {} : { mistakes })
+    name: q.name, groups, ...(q.covers.length === 0 ? {} : { covers: await shares(q.covers) }), ask: q.ask, ...(q.audio === undefined ? {} : { audio: { ...sound(q.audio), ...(q.audio.aloud === true ? { needed: false } : {}) } }), ...(mistakes.length === 0 ? {} : { mistakes })
   };
 }

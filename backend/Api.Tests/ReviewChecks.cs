@@ -705,11 +705,11 @@ internal static class ReviewChecks
         /// <summary>What was added on purpose to what the commit before said: where, and the words. Everything else must be equal.</summary>
         private static readonly (string Tool, string Added)[] Added =
         [
-            ("check_import", "orbis-world, orbis-region, orbis-tower, orbis-filter, "),
-            ("check_import", "; for orbis-region, orbis-tower and orbis-filter: the Orbis world it goes into, so that the language and the other towers of that world are known"),
+            ("check_import", "orbis-world, orbis-region, orbis-tower, orbis-filter, orbis-story, "),
+            ("check_import", "; for orbis-region, orbis-tower, orbis-filter and orbis-story: the Orbis world it goes into, so that the language and the other towers of that world are known"),
             ("check_import", "; for an Orbis document also which things outside it could not be checked"),
             ("list_import_formats", "an Orbis world with its regions and towers, "),
-            ("get_import_format", "orbis-world, orbis-region, orbis-tower, orbis-filter, guide-orbis, ")
+            ("get_import_format", "orbis-world, orbis-region, orbis-tower, orbis-filter, orbis-story, guide-orbis, ")
         ];
 
         /// <summary>Renamed on purpose, 2026-12-29: people read "grupa", never "obszar". Exactly this title of exactly this tool.</summary>
@@ -754,7 +754,7 @@ internal static class ReviewChecks
 
             var said = JsonNode.Parse(await RpcAsync(http!, tokens[0], "initialize", new { protocolVersion = "2025-06-18", capabilities = new { }, clientInfo = new { name = "zz", version = "1" } }))!["result"]!["instructions"]!.GetValue<string>();
             said = OldWords(said);
-            var orbisWords = Regex.Matches(said, "Orbis is a separate, newer kind of learning world .*? one region or tower at a time\\. ");
+            var orbisWords = Regex.Matches(said, "Orbis is a separate, newer kind of learning world .*? one region, tower or story at a time\\. ");
             var without = orbisWords.Count == 1 ? said.Replace(orbisWords[0].Value, "", StringComparison.Ordinal) : said;
             check(without.Split("an Orbis world, ").Length == 2 && without.Replace("an Orbis world, ", "", StringComparison.Ordinal) == Before.GetProperty("instructions").GetString(), "instructions: those of the commit before, one paragraph and three words added");
 

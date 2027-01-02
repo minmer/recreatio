@@ -32,12 +32,18 @@ function saying(raw: unknown): Saying[] {
 }
 const picture = (raw: Raw): PictureContent | null => (finite(raw.n) && text(raw.name) !== '' && isObject(raw.board) ? { n: raw.n, name: text(raw.name), board: raw.board } : null);
 
+function sound(raw: unknown): Sound | null {
+  if (!isObject(raw) || (text(raw.package) === '' && text(raw.file) === '')) return null;
+  return { package: text(raw.package), mime: text(raw.mime), ...(text(raw.file) === '' ? {} : { file: text(raw.file), hash: text(raw.hash), bytes: count(raw.bytes) }), ...(raw.words == null ? {} : { words: words(raw.words) }) };
+}
+
 function slide(raw: Raw): Slide | null {
   if (!finite(raw.n)) return null;
-  const image = isObject(raw.image) && text(raw.image.file) !== '' ? { file: text(raw.image.file), mime: text(raw.image.mime), alt: words(raw.image.alt) } : null;
+  const image = isObject(raw.image) && text(raw.image.file) !== '' ? { file: text(raw.image.file), mime: text(raw.image.mime), alt: words(raw.image.alt), ...(text(raw.image.hash) === '' ? {} : { hash: text(raw.image.hash) }) } : null;
+  const heard = sound(raw.audio);
   const its = strings(raw.groups).filter(isGroup), says = Array.isArray(raw.says) ? raw.says.flatMap(saying) : [];
   const shows = text(raw.picture) !== '' ? text(raw.picture) : isObject(raw.picture) && isObject(raw.picture.board) ? { board: raw.picture.board } : null;
-  return { n: raw.n, name: text(raw.name), text: words(raw.text), ...(its.length === 0 ? {} : { groups: its }), ...(raw.drawing == null ? {} : { drawing: raw.drawing }), ...(image === null ? {} : { image }), ...(says.length === 0 ? {} : { says }), ...(shows === null ? {} : { picture: shows }) };
+  return { n: raw.n, name: text(raw.name), text: words(raw.text), ...(its.length === 0 ? {} : { groups: its }), ...(raw.drawing == null ? {} : { drawing: raw.drawing }), ...(image === null ? {} : { image }), ...(heard === null ? {} : { audio: heard }), ...(says.length === 0 ? {} : { says }), ...(shows === null ? {} : { picture: shows }) };
 }
 const slides = (raw: Raw, miss: Miss): Slide[] => items(raw.slides, 'slides', miss, slide);
 const entrance = (raw: Raw, miss: Miss): EntranceContent | null => (finite(raw.n)
@@ -62,9 +68,11 @@ const losses = (v: unknown): Record<string, number> =>
 function question(raw: Raw, miss: Miss): QuestionContent | null {
   const direct = strings(raw.direct).filter(isGroup);
   if (!finite(raw.n) || direct.length === 0 || !isObject(raw.ask)) return null;
+  const heard = sound(raw.audio);
   return {
     n: raw.n, name: text(raw.name), direct, covers: pairs(raw.covers, 'covers', miss),
-    mistakes: items(raw.mistakes, 'mistakes', miss, (m) => (typeof m.answer === 'string' ? { answer: m.answer, loss: losses(m.loss) } : null)), ask: raw.ask
+    mistakes: items(raw.mistakes, 'mistakes', miss, (m) => (typeof m.answer === 'string' ? { answer: m.answer, loss: losses(m.loss) } : null)), ask: raw.ask,
+    ...(heard === null ? {} : { audio: { ...heard, ...(isObject(raw.audio) && raw.audio.aloud === true ? { aloud: true as const } : {}) } })
   };
 }
 

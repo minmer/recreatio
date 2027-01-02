@@ -32,7 +32,8 @@
     "ai": "Dla AI",
     "base": "Podstawa się zmieniła",
     "import": "Import",
-    "review": "Dziennik przeglądu"
+    "review": "Dziennik przeglądu",
+    "stories": "Opowieści"
   },
   "readOnly": "Możesz czytać ten świat, ale nie możesz go zmieniać.",
   "notWhole": "Części tego świata nie dało się odczytać. Nie zmieniaj go, dopóki to się nie uda.",
@@ -70,7 +71,13 @@
     "export": "Pobierz świat, region lub wieżę jako JSON",
     "ai": "Co skopiować, żeby AI pisała dla tego świata",
     "imports": "Zapamiętane: {count}; ostatni można cofnąć",
-    "review": "Co sprawdzono, co czeka, wiadomości"
+    "review": "Co sprawdzono, co czeka, wiadomości",
+    "stories": {
+      "one": "{count} opowieść: czytaj i zobacz, dokąd prowadzą jej drogi",
+      "few": "{count} opowieści: czytaj i zobacz, dokąd prowadzą ich drogi",
+      "many": "{count} opowieści: czytaj i zobacz, dokąd prowadzą ich drogi",
+      "other": "{count} opowieści: czytaj i zobacz, dokąd prowadzą ich drogi"
+    }
   },
   "more": "Więcej",
   "toMap": "Zobacz na mapie",
@@ -140,7 +147,13 @@
     "tower": "Wieża",
     "whichTower": "Która wieża?",
     "filters": "Filtry",
-    "filtersName": "wszystkie filtry tego świata"
+    "filtersName": "wszystkie filtry tego świata",
+    "stories": "Opowieści",
+    "storiesName": "wszystkie opowieści tego świata",
+    "zip": "Wszystko w jednym ZIP",
+    "zipping": "Pakowanie …",
+    "zipSays": "Jeden plik ze światem, jego wieżami, pytaniami i opowieściami oraz wszystkimi dźwiękami i obrazami. Import przyjmuje go z powrotem w tej postaci.",
+    "zipMissing": "Tych plików nie udało się odczytać i nie ma ich w ZIP: {list}"
   },
   "choose": "Wybierz …",
   "base": {
@@ -195,5 +208,60 @@
     "done": "Świat ma nową nazwę.",
     "listsNot": "Świat ma nową nazwę. Na listach widać jeszcze starą; wybierz „Zmień nazwę” jeszcze raz.",
     "empty": "Świat potrzebuje nazwy."
+  },
+  "backToStories": "← Opowieści",
+  "zipBroken": "Pliku „{name}” nie da się otworzyć jako ZIP.",
+  "zipEmpty": "Nie ma w nim dokumentu JSON.",
+  "story": {
+    "none": "Nie ma jeszcze opowieści. Przychodzą przez import, tak jak wieże.",
+    "steps": {
+      "one": "{count} krok",
+      "few": "{count} kroki",
+      "many": "{count} kroków",
+      "other": "{count} kroki"
+    },
+    "waits": "Czeka na swój plik: {path}",
+    "waitsCount": {
+      "one": "Brakuje jeszcze {count} pliku. Zaimportuj ZIP z nim.",
+      "few": "Brakuje jeszcze {count} plików. Zaimportuj ZIP z nimi.",
+      "many": "Brakuje jeszcze {count} plików. Zaimportuj ZIP z nimi.",
+      "other": "Brakuje jeszcze {count} plików. Zaimportuj ZIP z nimi."
+    },
+    "openFile": "Otwórz „{name}”",
+    "belongs": "Należy do: {list}",
+    "nothing": "na razie do niczego",
+    "needs": "Warto znać wcześniej: {list}",
+    "introduces": "Wprowadza: {list}",
+    "gone": {
+      "one": "Nie ma już {count} wieży, którą wymienia. Opowieść ją pomija.",
+      "few": "Nie ma już {count} wież, które wymienia. Opowieść je pomija.",
+      "many": "Nie ma już {count} wież, które wymienia. Opowieść je pomija.",
+      "other": "Nie ma już {count} wież, które wymienia. Opowieść je pomija."
+    },
+    "unreachable": "Nikt tu nie dojdzie: {list}",
+    "endless": "Stąd nigdy się nie kończy: {list}",
+    "play": "Zobacz jak uczący się",
+    "start": "początek",
+    "end": "koniec",
+    "rest": "miejsce na przerwę: {name}",
+    "sync": "słowa się podświetlają",
+    "asks": "Zadaje pytanie wieży",
+    "type": {
+      "show": "slajd",
+      "line": "wypowiedź",
+      "question": "pytanie",
+      "predict": "przewidywanie, nie liczy się",
+      "choice": "wybór, bez oceny",
+      "condition": "rozgałęzienie",
+      "set": "zapamiętuje wartości",
+      "end": "koniec"
+    },
+    "exit": {
+      "right": "dobrze",
+      "wrong": "źle",
+      "partial": "częściowo dobrze",
+      "yes": "tak",
+      "no": "nie"
+    }
   }
 }

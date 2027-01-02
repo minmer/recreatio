@@ -32,7 +32,8 @@
     "ai": "For an AI",
     "base": "The base has changed",
     "import": "Import",
-    "review": "Review log"
+    "review": "Review log",
+    "stories": "Stories"
   },
   "readOnly": "You may read this world, but not change it.",
   "notWhole": "Parts of this world could not be read. Do not change it until they can.",
@@ -68,7 +69,11 @@
     "export": "Take the world, a region or a tower out as JSON",
     "ai": "What to copy so an AI can write for this world",
     "imports": "{count} kept; the last one can be taken back",
-    "review": "What was checked, what waits, messages"
+    "review": "What was checked, what waits, messages",
+    "stories": {
+      "one": "{count} story: read it, see where its ways lead",
+      "other": "{count} stories: read them, see where their ways lead"
+    }
   },
   "more": "More",
   "toMap": "See on the map",
@@ -130,7 +135,13 @@
     "tower": "A tower",
     "whichTower": "Which tower?",
     "filters": "The filters",
-    "filtersName": "all filters of this world"
+    "filtersName": "all filters of this world",
+    "stories": "The stories",
+    "storiesName": "all stories of this world",
+    "zip": "Everything as one ZIP",
+    "zipping": "Packing …",
+    "zipSays": "One file with the world, its towers, questions and stories, and all sounds and pictures. The import takes it back as it is.",
+    "zipMissing": "These files could not be read and are not in the ZIP: {list}"
   },
   "choose": "Choose …",
   "base": {
@@ -185,5 +196,54 @@
     "done": "The world has its new name.",
     "listsNot": "The world has its new name. The lists still show the old one; choose “Rename” once more.",
     "empty": "The world needs a name."
+  },
+  "backToStories": "← Stories",
+  "zipBroken": "“{name}” cannot be opened as a ZIP.",
+  "zipEmpty": "There is no JSON document in it.",
+  "story": {
+    "none": "No stories yet. They come through the import, like the towers.",
+    "steps": {
+      "one": "{count} step",
+      "other": "{count} steps"
+    },
+    "waits": "Waits for its file: {path}",
+    "waitsCount": {
+      "one": "{count} file is still missing. Import a ZIP with it.",
+      "other": "{count} files are still missing. Import a ZIP with them."
+    },
+    "openFile": "Open “{name}”",
+    "belongs": "Belongs to: {list}",
+    "nothing": "nothing yet",
+    "needs": "Good to know before: {list}",
+    "introduces": "Introduces: {list}",
+    "gone": {
+      "one": "{count} tower it names is gone. The story goes on past it.",
+      "other": "{count} towers it names are gone. The story goes on past them."
+    },
+    "unreachable": "Nobody comes to: {list}",
+    "endless": "From here it never ends: {list}",
+    "play": "See it as a learner",
+    "start": "beginning",
+    "end": "end",
+    "rest": "place to stop: {name}",
+    "sync": "words light up",
+    "asks": "Asks a question of the tower",
+    "type": {
+      "show": "slide",
+      "line": "said",
+      "question": "question",
+      "predict": "a guess, not counted",
+      "choice": "choice, never graded",
+      "condition": "branch",
+      "set": "remembers values",
+      "end": "end"
+    },
+    "exit": {
+      "right": "right",
+      "wrong": "wrong",
+      "partial": "partly right",
+      "yes": "yes",
+      "no": "no"
+    }
   }
 }

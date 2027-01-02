@@ -118,7 +118,7 @@ async function appTexts() {
       where: m.belongsTable(),
       collectionSet: m.collectionSetDescription(),
       filledGuide: m.filledGuide,
-      orbis: { world: m.orbisDescription('world'), region: m.orbisDescription('region'), tower: m.orbisDescription('tower'), filter: m.orbisDescription('filter') },
+      orbis: { world: m.orbisDescription('world'), region: m.orbisDescription('region'), tower: m.orbisDescription('tower'), filter: m.orbisDescription('filter'), story: m.orbisDescription('story') },
       orbisGuide: m.orbisGuide,
       workWithText: m.workWithTextPrompt(),
       sourceText: m.sourceTextDescription(),
@@ -379,9 +379,10 @@ export async function formats() {
     { id: 'orbis-region', group: 'Orbis', title: 'Orbis — region z wieżami (zwykły sposób importu)', what: 'Jeden region i dowolnie wiele jego wież: slajdy, wejścia, grupy pytań, pytania z pokryciami i tabelą błędów, mosty. Czego dokument nie wymienia, zostaje; usuwa tylko "remove". Także dodatki do świata, na którym leży ten świat („handle:nazwa”).', where: orbisWhere, text: t.orbis.region },
     { id: 'orbis-tower', group: 'Orbis', title: 'Orbis — jedna wieża', what: 'Pojedyncza wieża w całości albo tylko to, co się w niej zmienia.', where: orbisWhere, text: t.orbis.tower },
     { id: 'orbis-filter', group: 'Orbis', title: 'Orbis — filtry: co należy do klasy lub tematu', what: 'Filtr mówi, które regiony, wieże, grupy i pytania należą do klasy (program, przedmiot, klasa) albo do dodatku, np. regionu Polski. Tylko włącza; niczego nie ukrywa jako ochrona. Listy dodają, usuwa tylko "remove". Najpierw przeczytaj rozdział 7 w „guide-orbis”. Wybieranie filtrów w aplikacji jest jeszcze wypróbowywane.', where: orbisWhere, text: t.orbis.filter },
+    { id: 'orbis-story', group: 'Orbis', title: 'Orbis — opowieści: slajdy, rozmowa, pytania i wybory', what: 'Opowieść stoi obok wież i należy do regionów, wież albo grup. Kroki: slajd, wypowiedź, pytanie wieży, wybór bez oceny, warunek, wartości, koniec; drogi się rozchodzą i łączą. Jeden plik dźwiękowy na krok, podświetlanie słów z czasami (także z pliku WebVTT), muzyka, obraz, film. Dźwięki i obrazy przychodzą w ZIP razem z dokumentami świata; bez nich opowieść się czyta. Najpierw przeczytaj rozdział o opowieściach w „guide-orbis”. Opowieść bazy wiedzy (course.json) import Orbis przejmuje sam, gdy jej wieże są w świecie.', where: 'Cogita → Orbis → otwarty świat → import: JSON albo ZIP (world.json, regions/…, filters.json, stories.json, media/…).', text: t.orbis.story },
     {
       id: 'guide-orbis', group: 'Przewodniki dla AI', title: 'Przewodnik: jak pisać świat Orbis (po angielsku)',
-      what: 'Czym są świat, region, wieża, grupa, wejście i most; jak liczy się pytanie („groups”, „covers”, tabela błędów); jak buduje się dobre pytania łączące; mały kompletny świat; jak działają warstwy; jak pisze się filtry dla klas i tematów; wszystkie błędy i ostrzeżenia importu. Przeczytaj przed „orbis-world”, „orbis-region”, „orbis-tower” i „orbis-filter”.',
+      what: 'Czym są świat, region, wieża, grupa, wejście i most; jak liczy się pytanie („groups”, „covers”, tabela błędów); jak buduje się dobre pytania łączące; mały kompletny świat; jak działają warstwy; jak pisze się filtry dla klas i tematów; jak pisze się opowieści i pakuje świat w ZIP; wszystkie błędy i ostrzeżenia importu. Przeczytaj przed „orbis-world”, „orbis-region”, „orbis-tower”, „orbis-filter” i „orbis-story”.',
       where: 'Plik templates/cogita/orbis-AI.md; przykłady i lista błędów pochodzą z aplikacji.', text: t.orbisGuide(await file('orbis-AI.md'))
     }
   );

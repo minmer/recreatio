@@ -12,7 +12,7 @@ import { emptyContent } from './model';
 import { same } from './same';
 
 export type Act = 'new' | 'changed' | 'deleted' | 'renamed' | 'moved';
-export type ThingKind = 'filter' | 'world' | 'shelf' | 'region' | 'tower' | 'group' | 'question' | 'entrance' | 'bridge' | 'slide' | 'picture';
+export type ThingKind = 'filter' | 'story' | 'step' | 'medium' | 'world' | 'shelf' | 'region' | 'tower' | 'group' | 'question' | 'entrance' | 'bridge' | 'slide' | 'picture';
 export interface PlanChange {
   readonly act: Act;
   readonly kind: ThingKind;
@@ -25,7 +25,7 @@ export interface PlanChange {
   /** `renamed`: the name before. `moved`: from where. */
   readonly from: string;
   /** `new` and `deleted`: what comes or goes with it. */
-  readonly holds: Readonly<Partial<Record<'regions' | 'towers' | 'groups' | 'questions' | 'entrances' | 'slides' | 'bridges', number>>>;
+  readonly holds: Readonly<Partial<Record<'regions' | 'towers' | 'groups' | 'questions' | 'entrances' | 'slides' | 'bridges' | 'steps' | 'media', number>>>;
   /** `changed`: fields that are empty now, with the names of what stood there. A document that says `[]` takes away, and that is to be read. */
   readonly removes?: Readonly<Record<string, readonly string[]>>;
   /** The other way round, for a filter: what it names more. */
@@ -64,6 +64,7 @@ export class Changes {
     }
     this.order();
     await this.a.filters.changes(this);
+    await this.a.stories.changes(this);
   }
 
   /** The first lines of all: a region goes with everything in it, and how much that is stands there. */
@@ -186,10 +187,10 @@ export class Changes {
     const language = world.language;
     const place = (c: TowerContent, n: number): string => (c.slides.some((s) => s.n === n) ? '' : `e${c.entrances.find((e) => e.slides.some((s) => s.n === n))?.n ?? ''}b${c.bridges.find((b) => b.slides.some((s) => s.n === n))?.n ?? ''}`);
     const lists: [ThingKind, string, readonly Item[], readonly Item[], (x: Item, y: Item) => string[]][] = [
-      ['slide', 'slides', allSlides(was), allSlides(now), (x, y) => [...differ(x as Slide, y as Slide, (y as Slide).says === undefined ? ['text', 'says', 'drawing', 'image', 'groups', 'picture'] : ['says', 'drawing', 'image', 'groups', 'picture']), ...(place(was, x.n) === place(now, y.n) ? [] : ['place'])]],
+      ['slide', 'slides', allSlides(was), allSlides(now), (x, y) => [...differ(x as Slide, y as Slide, (y as Slide).says === undefined ? ['text', 'says', 'drawing', 'image', 'audio', 'groups', 'picture'] : ['says', 'drawing', 'image', 'audio', 'groups', 'picture']), ...(place(was, x.n) === place(now, y.n) ? [] : ['place'])]],
       ['entrance', 'entrances', was.entrances, now.entrances, (x, y) => differ(x as EntranceContent, y as EntranceContent, ['title', 'needs'])],
       ['group', 'groups', was.groups, now.groups, (x, y) => differ(x as Item & { title: Words }, y as Item & { title: Words }, ['title'])],
-      ['question', 'questions', was.questions, now.questions, (x, y) => differ(x as QuestionContent, y as QuestionContent, ['direct', 'covers', 'ask', 'mistakes']).map((f) => (f === 'direct' ? 'groups' : f))],
+      ['question', 'questions', was.questions, now.questions, (x, y) => differ(x as QuestionContent, y as QuestionContent, ['direct', 'covers', 'ask', 'audio', 'mistakes']).map((f) => (f === 'direct' ? 'groups' : f))],
       ['bridge', 'bridges', was.bridges, now.bridges, (x, y) => differ(x as BridgeContent, y as BridgeContent, ['to'])],
       ['picture', 'pictures', was.pictures ?? [], now.pictures ?? [], (x, y) => differ(x as PictureContent, y as PictureContent, ['board'])]
     ];

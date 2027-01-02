@@ -14,7 +14,7 @@ import { t } from '../../core/i18n';
 import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
 import { Unreachable, WorkspaceError } from '../../core/session';
-import { loadFiles } from '../../cogita/files';
+import { loadFiles, putFileBytes } from '../../cogita/files';
 import { putEntries, sealEntry, type PutEntryRow } from '../../library/library';
 import { NEW_FILE as NEW, newFile, type Change } from '../content/change';
 import { CHUNK_KIND, IMPORT_KIND, UNDO_KEPT, WORLD_KIND, type FileRef, type TownHead, type Words, type WorldEntry } from '../content/content';
@@ -73,6 +73,7 @@ interface Plan {
   readonly write: readonly Row[];
   readonly remove: readonly string[];
   readonly files: ReadonlyMap<string, string>;
+  readonly media?: ReadonlyMap<string, Blob>;
   readonly keep: readonly string[];
 }
 
@@ -108,8 +109,15 @@ async function store(layer: Layer, plan: Plan, say: SayStep = () => undefined): 
   const sent: string[] = [];
   const failed: unknown[] = [];
   let stored = 0;
-  const one = (): void => { stored += 1; say({ step: 'files', done: stored, total: names.size }); };
-  say({ step: 'files', done: 0, total: names.size });
+  const media = [...plan.media ?? []], total = names.size + media.length;
+  const one = (): void => { stored += 1; say({ step: 'files', done: stored, total }); };
+  say({ step: 'files', done: 0, total });
+  /* Sounds and pictures as they are, under the ids the change names already; the entries come last as always. */
+  await several(media, AT_ONCE, async ([id, blob]) => {
+    if (failed.length > 0) return;
+    sent.push(id);
+    try { await putFileBytes(library, newest, id, new Uint8Array(await blob.arrayBuffer())); one(); } catch (e) { failed.push(e); }
+  });
   await several([...names], AT_ONCE, async (name) => {
     const text = plan.files.get(name)!;
     const hash = await hashOf(text);
@@ -224,7 +232,7 @@ export async function commit(layer: Layer, change: Change, say?: SayStep): Promi
     before: large ? [] : before, files, ...(large ? { rest: newFile(' before') } : {})
   };
   const old = layer.imports.slice(UNDO_KEPT - 1).map((i) => i.id);
-  return store(layer, { write: [world, ...rows, { id: newId(), kind: IMPORT_KIND, version: 0, data: undo as unknown as Record<string, unknown> }], remove: [...remove, ...old], files: texts, keep: change.keep ?? [] }, say);
+  return store(layer, { write: [world, ...rows, { id: newId(), kind: IMPORT_KIND, version: 0, data: undo as unknown as Record<string, unknown> }], remove: [...remove, ...old], files: texts, ...(change.media === undefined ? {} : { media: change.media }), keep: change.keep ?? [] }, say);
 }
 
 /**
@@ -322,13 +330,14 @@ export async function sweep(layer: Layer): Promise<Swept> {
   const names = JSON.stringify([...now.raw.values()].map((e) => e.data)).toLowerCase();
   const orphans = new Set(listed.files.filter((f) => Date.parse(f.createdAt) < old).map((f) => f.fileId.toLowerCase()).filter((id) => !names.includes(id)));
   if (orphans.size === 0) return { removed: 0, held: null };
-  const refs = refsIn([...now.raw.values()].map((e) => e.data));
+  /* Only the texts: a sound or a picture names nothing. */
+  const refs = refsIn([...now.raw.values()].map((e) => e.data), undefined, true);
   /* The entries of before a large import name content files too. */
   for (const { data, epoch } of now.imports) {
     if (data.rest === undefined) continue;
     const got = await readFile(now.access, data.rest, epoch);
     if ('fault' in got) return held(got.fault);
-    refsIn(JSON.parse(got.text), refs);
+    refsIn(JSON.parse(got.text), refs, true);
   }
   const holes: Fault[] = [];
   await several([...refs.values()], AT_ONCE, async (ref) => {

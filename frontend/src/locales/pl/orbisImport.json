@@ -3,7 +3,8 @@
     "world": "Orbis: świat",
     "region": "Orbis: region z wieżami",
     "tower": "Orbis: jedna wieża",
-    "filter": "Orbis: filtry"
+    "filter": "Orbis: filtry",
+    "story": "Orbis: opowieści"
   },
   "refused": "Ten dokument należy do Orbis („{format}”). Otwórz świat Orbis, dla którego powstał, i zaimportuj go tam.",
   "place": {
@@ -36,7 +37,14 @@
     "class": "liczba całkowita od 0 do 99",
     "year": "rok, na przykład 2023",
 
-    "level": "liczba całkowita od 1 do 9"
+    "level": "liczba całkowita od 1 do 9",
+    "stepType": "show, line, question, choice, condition, set albo end",
+    "when": "warunek, np. {\"value\": \"odwaga\", \"atLeast\": 2}, {\"step\": \"pytanie\", \"is\": \"right\"}, {\"visited\": \"jaskinia\"}, {\"group\": \"wieza/grupa\", \"atLeast\": 60}, {\"tower\": \"wieza\", \"won\": true}, {\"any\": [ … ]}, {\"not\": [ … ]}, albo lista warunków",
+    "values": "obiekt z wartościami, np. {\"odwaga\": 2, \"lampa\": true}",
+    "sums": "obiekt z liczbami, np. {\"odwaga\": 1}",
+    "span": "dwie liczby sekund, np. [12.5, 18]",
+    "sync": "lista, np. [{\"t\": [0, 2.4], \"text\": \"…\"}]",
+    "medium": "nazwa medium opowieści albo jego ścieżka w ZIP, np. „media/glos.mp3”"
   },
   "elsewhere": {
     "covers": "Zapisz „covers” obok „ask”, z procentami: {\"tower/group\": 60}.",
@@ -133,7 +141,7 @@
     "goneKept": { "says": "„{ref}” już nie istnieje, a odwołanie zostaje puste.", "do": "Usuń je albo wpisz w tym miejscu coś innego." },
     "shelfUnknown": { "says": "„{on}” w tym tekście nie wskazuje żadnej półki tego świata, więc donikąd nie prowadzi.", "do": "Półki tutaj: {known}. Nowa półka stoi w „shelves” świata." },
     "shelfOpen": { "says": "Półka „{name}” nie ma jeszcze zbioru, więc jej odwołania donikąd nie prowadzą.", "do": "Wybierz zbiór na stronie autora tego świata, w części „Półki”." },
-    "pictureMissing": { "says": "Slajd „{name}” nie ma jeszcze obrazu, więc jego opis nie zostanie zapisany.", "do": "Dodaj obraz w aplikacji; dokument niesie tylko słowa do niego." },
+    "pictureMissing": { "says": "Slajd „{name}” nie ma jeszcze obrazu, więc jego opis nie zostanie zapisany.", "do": "Zaimportuj ZIP i podaj ścieżkę obrazu w „package”, np. „media/lodowisko.png”." },
     "baseChanged": { "says": "Podstawa zmieniła się od ostatniego sprawdzenia tego świata.", "do": "Przy tym imporcie cały świat zostanie z nią porównany na nowo." },
     "oldProblems": { "says": "Ten świat miał otwarte problemy już przed tym importem (liczba: {count}).", "do": "Znajdziesz je na stronie świata." },
     "stateAhead": { "says": "Dokument podaje stan {state}, a świat jest dopiero przy {now}.", "do": "Sprawdź, czy nie pochodzi z innego świata albo z importu, który cofnięto." },
@@ -160,13 +168,37 @@
     "filterAskedAlone": { "says": "W „{name}” zadaje się pytania, choć potrzebują czegoś, co nie jest włączone, bo ich grupa nie ma innego ({count}): {list}.", "do": "Dodaj każdej z tych grup pytanie, które się bez tego obejdzie, albo nazwij to, co potrzebne. Inaczej ktoś zostanie zapytany o coś, czego nigdy nie poznał." },
     "filterTwoTowers": { "says": "W „{name}” pytania sprawdzają też grupę innej wieży, która nie jest włączona ({count}): {list}. Czekają i nie włączają tamtej wieży.", "do": "Nazwij także tamtą grupę albo wyłącz pytanie." },
     "filterNoSlide": { "says": "W „{name}” są włączone grupy, do których nie pokazuje się żaden slajd ({count}): {list}.", "do": "Wpisz grupę do „groups” któregoś slajdu albo pomiń „groups” w slajdzie dla wszystkich." },
-    "filterEmptied": { "says": "Po tej zmianie w filtrze „{name}” nie zostaje nic, czego można by się uczyć.", "do": "Nazwij w nim coś albo usuń także ten filtr." }
+    "filterEmptied": { "says": "Po tej zmianie w filtrze „{name}” nie zostaje nic, czego można by się uczyć.", "do": "Nazwij w nim coś albo usuń także ten filtr." },
+    "storyStep": { "says": "W tej opowieści nie ma kroku „{name}”.", "do": "Podaj nazwę kroku tej opowieści albo null tam, gdzie się kończy." },
+    "storyResult": { "says": "Krok „{name}” nigdy nie kończy się jako „{is}”.", "do": "Po pytaniu jest to right, wrong albo partial, po wyborze nazwa jednej z możliwości." },
+    "storyEndless": { "says": "Stąd opowieść nigdy się nie kończy: {list}.", "do": "Poprowadź jeden z tych kroków do kroku „end” albo ustaw jego „next” na null." },
+    "storyAsks": { "says": "Opowieść „{name}” wciąż zadaje to, co ten import usuwa: {list}.", "do": "Niech opowieść w tym samym imporcie pyta o co innego, albo zostaw to pytanie." },
+    "storyNoTower": { "says": "Opowieść pyta o wieże, których nie ma w tym świecie: {list}.", "do": "Najpierw wprowadź te wieże: przejmij wcześniejszy świat albo je zaimportuj. Ich krótkie nazwy zostają." },
+    "mediaMissing": { "says": "Opowieść nie ma medium „{name}”.", "do": "Podaj nazwę z „media” albo ścieżkę pliku w ZIP, np. „media/glos.mp3”." },
+    "mediaKind": { "says": "„{name}” jest rodzaju {mime}, a to nie pasuje do „{field}”.", "do": "„audio” i „music” przyjmują dźwięk, „video” film, „image” obraz." },
+    "mediaTooBig": { "says": "Plik „{name}” jest większy niż {mb} MB.", "do": "Zmniejsz go albo podziel na kilka kroków." },
+    "syncFile": { "says": "„{name}” nie daje się odczytać jako WebVTT (wiersz {line}).", "do": "Pierwszy wiersz to WEBVTT, potem czasy, np. 00:00:01.000 --> 00:00:02.500, a pod nimi słowa." },
+    "storyIdle": { "says": "Krok rodzaju {type} nie ma „{field}”; pominięto je.", "do": "Sprawdź, czy „type” jest właściwy." },
+    "storyValue": { "says": "Opowieść pyta o wartość „{name}”, ale nic jej nie ustawia.", "do": "Ustaw ją przez „set” albo „add” w kroku lub możliwości. Do tego czasu liczba jest równa 0." },
+    "storyNoAlt": { "says": "Obraz kroku „{name}” nie ma opisu.", "do": "Napisz w „alt”, co widać, dla tych, którzy tego nie widzą." },
+    "storyUnreachable": { "says": "Do tych kroków nikt nie dojdzie: {list}.", "do": "Poprowadź tam krok albo możliwość, albo je usuń." },
+    "storyTwice": { "says": "„{name}” zadaje to samo pytanie co wcześniej „{first}”.", "do": "Na drugą próbę weź inne, łatwiejsze pytanie z tej samej grupy." },
+    "storyLoose": { "says": "Opowieść „{name}” nie należy do żadnego regionu, wieży ani grupy.", "do": "Podaj coś w „regions”, „towers” albo „groups”; tam się ją spotyka. Do tego czasu jest tylko na liście wszystkich opowieści." },
+    "storyBoth": { "says": "Opowieść wymaga tego samego, co wprowadza: {list}.", "do": "Zostaw to tylko tam, gdzie należy." },
+    "storyLeft": { "says": "Z bazy wiedzy nie udało się przejąć wszystkiego z „{name}” ({count}): {list}.", "do": "Opowieść w tych miejscach idzie dalej. Obejrzyj je po imporcie." },
+    "syncSilent": { "says": "„{name}” ma słowa z czasami, ale nie ma dźwięku.", "do": "Podaj dźwięk w „audio”." },
+    "syncMatch": { "says": "W tekście kroku „{name}” nie ma tych wypowiadanych słów: {list}.", "do": "Słowa z „sync” muszą stać w tekście, w tej samej kolejności. Brakujące nie są podświetlane." },
+    "syncOrder": { "says": "Czasy kroku „{name}” nie idą po kolei albo wychodzą poza koniec nagrania.", "do": "Każdy odcinek zaczyna się po poprzednim. Czasy to sekundy pliku dźwiękowego." },
+    "mediaWaits": { "says": "„{name}” czeka jeszcze na pliki ({count}): {list}.", "do": "Opowieść działa bez nich i milczy w tych miejscach. Zaimportuj ją jeszcze raz jako ZIP z tymi plikami, gdy będą gotowe." },
+    "mediaIdle": { "says": "Żaden krok „{name}” nie używa tych mediów: {list}.", "do": "Użyj ich w kroku albo usuń przez „remove”." },
+    "mediaUnused": { "says": "Pliki w ZIP, których nie nazywa żaden dokument ({count}): {list}.", "do": "Nie zostaną zapisane. Podaj ich ścieżkę w kroku, w „media” albo w „image” slajdu." }
   },
   "act": { "new": "Nowe", "changed": "Zmienione", "deleted": "Usunięte", "renamed": "Nowa nazwa", "moved": "Przeniesione" },
   "kind": {
     "picture": "obraz",
     "world": "świat", "shelf": "półka", "region": "region", "tower": "wieża", "group": "grupa", "question": "pytanie", "entrance": "wejście", "bridge": "most", "slide": "slajd",
-    "filter": "filtr"
+    "filter": "filtr",
+    "story": "opowieść", "step": "krok", "medium": "medium"
   },
   "field": {
     "says": "zdania",
@@ -185,11 +217,17 @@
     "theTowers": "wieże",
     "theGroups": "grupy",
     "theQuestions": "pytania",
-    "except": "co jest wyłączone"
+    "except": "co jest wyłączone",
+    "storySays": "o czym jest", "storyNeeds": "co warto umieć wcześniej", "introduces": "co wprowadza", "start": "pierwszy krok",
+    "pause": "przerwa między krokami", "type": "rodzaj kroku", "speaker": "kto mówi", "alt": "opis obrazu", "audio": "dźwięk", "music": "muzyka",
+    "video": "film", "piece": "odcinek nagrania", "sync": "słowa i czasy", "rest": "miejsce na przerwę", "asked": "pytanie, które zadaje",
+    "predict": "tylko przewidywanie", "options": "drogi do wyboru", "once": "każda droga tylko raz", "when": "warunek", "values": "wartości",
+    "ways": "dokąd prowadzi", "file": "plik"
   },
   "count": {
     "towers": "wieże: {count}", "groups": "grupy: {count}", "questions": "pytania: {count}", "entrances": "wejścia: {count}", "slides": "slajdy: {count}", "bridges": "mosty: {count}",
-    "regions": "regiony: {count}"
+    "regions": "regiony: {count}",
+    "steps": "kroki: {count}", "media": "media: {count}"
   },
   "change": {
     "line": "{act}: {thing}{more}", "removes": "usuwa: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}”)", "within": "w: {within}", "from": "przedtem w: {from}", "was": "przedtem „{from}”", "world": "sam świat",
@@ -232,7 +270,16 @@
     "subject": { "title": "Przedmiot", "says": "Jego tytuł podaje się raz i dotyczy wszystkich filtrów tej podstawy i przedmiotu. Sam tekst jest jego nazwą." },
     "except": { "title": "Co jest wyłączone", "says": "Wyjątki od tego, co filtr nazywa, w tych samych czterech listach." },
     "removeInFilter": { "title": "Wyjmowanie z filtra", "says": "Czego filtr ma już ani nie nazywać, ani nie wyłączać. Sama rzecz zostaje w świecie." },
-    "removeInFilters": { "title": "Usuwanie filtrów", "says": "Nazwy filtrów, które mają zniknąć. Wieże, odpowiedzi i zwycięstwa zostają." }
+    "removeInFilters": { "title": "Usuwanie filtrów", "says": "Nazwy filtrów, które mają zniknąć. Wieże, odpowiedzi i zwycięstwa zostają." },
+    "storyDocument": { "title": "ORBIS — OPOWIEŚCI (JSON)", "says": "Opowieść stoi obok wież i należy do regionów, wież albo grup. Opowiada slajdami, rozmową, pytaniami i wyborami; drogi się rozchodzą i znów łączą. W jednym dokumencie może być kilka opowieści, a opowieść może przychodzić krok po kroku: czego nie nazwiesz, zostaje. Dźwięki i obrazy przychodzą w ZIP razem z dokumentami." },
+    "story": { "title": "Opowieść", "says": "„needs” i „introduces” tylko informują uczącego się; niczego nie zamykają. Pytania opowieści są pytaniami wieży: odpowiedzi liczą się do wiedzy i powtórek jak wszystkie inne, ale nie zdobywają wieży w chwili opowieści. Wybory nigdy nie są oceniane." },
+    "storyNeeds": { "title": "Co warto umieć wcześniej", "says": "Wieże i grupy. Pokazywane przed opowieścią, z drogą do nich." },
+    "storyIntroduces": { "title": "Co opowieść wprowadza", "says": "Wieże i grupy. Po opowieści są proponowane jako następny krok." },
+    "medium": { "title": "Dźwięk, film albo obraz", "says": "Potrzebne tylko dla tytułu, długości albo pliku, który przyjdzie później. Poza tym wystarczy ścieżka wprost w kroku." },
+    "step": { "title": "Krok", "says": "Rodzaje: „show” slajd, „line” coś powiedzianego, „question” pytanie wieży, „choice” drogi do wyboru, „condition” rozgałęzienie, którego nikt nie widzi, „set” wartości, „end”. Bez „type” wynika z pól. Gdy w nowym kroku brakuje „next”, prowadzi do następnego w dokumencie. Dwie drogi łączą się, gdy prowadzą do tego samego kroku. Z dźwiękiem slajd idzie dalej sam; pytanie i wybór zawsze czekają." },
+    "option": { "title": "Jedna droga wyboru", "says": "Nie jest dobra ani zła. Bez „name” dostaje nazwę ze swojego tekstu." },
+    "removeInStory": { "title": "Usuwanie z opowieści", "says": "Nazwy kroków i mediów do usunięcia." },
+    "removeInStories": { "title": "Usuwanie opowieści", "says": "Nazwy opowieści do usunięcia. Ich pytania zostają w wieżach, a odpowiedzi u uczących się." }
   },
   "format": {
     "common": {
@@ -263,7 +310,7 @@
     "slide": { "text": "tekst ze zwykłymi znakami: **pogrubienie**, listy, $wzory$, [[słowo|lex:term]] dla wpisu z półki", "drawing": "rysunek jako JSON; null go usuwa", "image": "opis obrazu; null usuwa obraz", "groups": "grupy, które wyjaśnia; pokazuje się wtedy tylko, gdy któraś z nich jest włączona. Pominięte: dla wszystkich", "picture": "o czym mówią zdania: nazwa obrazu wieży albo {\"board\": { … }}; null go usuwa", "says": "zdania opowiadanego slajdu; slajd nie ma wtedy własnego „text”, aplikacja tworzy go z nich; null je usuwa" },
     "saying": { "text": "zdanie ze zwykłymi znakami; tak krótkie, by dało się je przeczytać, patrząc na obraz", "show": "co pojawia się przy tym zdaniu; wcześniej tego nie ma", "hide": "co znika", "back": "co cofa się w tło i zostaje", "highlight": "o czym mówi to zdanie", "above": "zdanie stoi na obrazie: true do końca slajdu albo na ile zdań" },
     "picture": { "board": "tablica: form, items, links" },
-    "image": { "alt": "co widać, dla tych, którzy tego nie widzą" },
+    "image": { "alt": "co widać, dla tych, którzy tego nie widzą", "package": "ścieżka jego pliku w ZIP, np. „media/lodowisko.png”" },
     "entrance": { "title": "jak nazywa się ta droga; null usuwa tytuł", "needs": "wieże, które trzeba opanować, żeby tędy wejść; [] przy ziemi", "slides": "slajdy tylko dla tej drogi" },
     "group": { "title": "co ktoś umie albo wie: „Podaje prawo” (przy nowej grupie wymagane)" },
     "question": {
@@ -283,14 +330,24 @@
     "subject": { "title": "co się czyta, na przykład „Matematyka”" },
     "except": { "regions": "całe regiony", "towers": "całe wieże", "groups": "pojedyncze grupy, „wieża/grupa”", "questions": "pojedyncze pytania, „wieża/pytanie”" },
     "removeInFilter": { "regions": "nazwy regionów", "towers": "nazwy wież", "groups": "grupy, „wieża/grupa”", "questions": "pytania, „wieża/pytanie”" },
-    "removeInFilters": { "filters": "nazwy filtrów" }
+    "removeInFilters": { "filters": "nazwy filtrów" },
+    "storyDocument": { "stories": "opowieści, każda z „name”", "remove": "opowieści do usunięcia" },
+    "removeInStories": { "stories": "nazwy opowieści" },
+    "removeInStory": { "steps": "nazwy kroków", "media": "nazwy mediów" },
+    "storyNeeds": { "towers": "nazwy wież", "groups": "grupy, zapis „wieża/grupa”" },
+    "storyIntroduces": { "towers": "nazwy wież", "groups": "grupy, zapis „wieża/grupa”" },
+    "story": { "title": "co czyta uczący się (wymagane w nowej opowieści)", "says": "jedno, dwa zdania: o czym jest", "regions": "regiony, do których należy", "towers": "wieże, do których należy", "groups": "grupy pytań, do których należy, zapis „wieża/grupa”", "needs": "co warto umieć wcześniej", "introduces": "co opowieść wprowadza", "minutes": "ile trwa, w minutach", "start": "pierwszy krok; gdy brak: pierwszy na liście", "pause": "sekundy ciszy przed samoczynnym przejściem, gdy zaraz nie odzywa się głos (0 do 10; gdy brak: 1)", "media": "dźwięki, filmy i obrazy z nazwą", "steps": "kroki", "remove": "kroki i media do usunięcia" },
+    "medium": { "title": "tytuł dla autora", "mime": "rodzaj, np. „audio/mpeg”; gdy brak: z końcówki ścieżki", "duration": "długość w sekundach", "package": "ścieżka w ZIP" },
+    "option": { "text": "co można wybrać", "to": "krok, do którego prowadzi; null kończy opowieść", "when": "dostępna tylko, gdy to zachodzi: jeden warunek albo lista, która musi zachodzić cała", "set": "wartości, które ta droga ustawia, np. {\"lampa\": true}", "add": "liczby, które dodaje, np. {\"odwaga\": 1}" },
+    "step": { "type": "show, line, question, choice, condition, set albo end", "title": "nagłówek", "text": "słowa, ze zwykłymi znacznikami; przed pytaniem lub wyborem: co do niego prowadzi", "speaker": "kto mówi; stoi nad słowami", "drawing": "rysunek jako JSON, jak na slajdzie", "image": "obraz: nazwa z „media” albo ścieżka w ZIP", "alt": "co widać na obrazie", "audio": "głos tego kroku, osobny plik, np. „media/01.mp3”", "piece": "tylko ten odcinek nagrania, w sekundach: [12.5, 18]", "sync": "które słowa kiedy padają, do podświetlenia: [{\"t\": [0, 2.4], \"text\": \"…\"}]", "syncFile": "to samo jako plik WebVTT w ZIP", "music": "muzyka od tego miejsca, cichsza pod głosem; null ją kończy", "video": "film", "rest": "dobre miejsce na przerwę, z nazwą; opowieść tu czeka", "question": "pytanie wieży, zapis „wieża/pytanie”", "predict": "true: tylko przewidywanie, odpowiedź się nie liczy", "options": "drogi wyboru", "once": "true: wybrana droga jest potem przekreślona", "when": "warunek rozgałęzienia: jeden albo lista, która musi zachodzić cała", "yes": "dokąd, gdy to zachodzi", "no": "dokąd, gdy nie zachodzi", "set": "wartości do ustawienia", "add": "liczby do dodania", "next": "następny krok; null kończy opowieść", "right": "po dobrej odpowiedzi; gdy brak: „next”", "wrong": "po złej; gdy brak: „next”", "partial": "po częściowo dobrej; gdy brak: jak po złej" }
   },
   "sample": {
     "world": "Mały świat",
     "region": "Region z dwiema wieżami",
     "tower": "Pełna wieża",
     "addition": "Dodatki do podstawy",
-    "filter": "Klasa i dodatek"
+    "filter": "Klasa i dodatek",
+    "story": "Opowieść z dwoma pytaniami i wyborem"
   },
   "info": { "filterHolds": "„{name}” obejmuje wieże: {towers}, minut: {minutes}. Według regionów, z minutami: {list}.", "filterSlides": "W „{name}” te slajdy stoją w wieżach włączonych tylko częściowo i nie nazywają grup, więc widzą je wszyscy (wieże: {count}): {list}.", "filterJoined": "Nowe w „{name}” samo z siebie, bo nazywa on region albo wieżę w całości ({count}): {list}.", "filterNone": "W żadnym filtrze ({count}, całe wieże: {towers}): {list}. To nie jest błąd; kto niczego nie wybiera, widzi to." }
 }

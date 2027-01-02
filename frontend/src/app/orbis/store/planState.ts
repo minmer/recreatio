@@ -16,9 +16,10 @@ import { readByEverybody } from './openness';
 import { Contents, layersOf, type Stack } from './openStack';
 import { readBefore, type Miss } from './read';
 import { readPack, readReach, readSkeleton } from './readContent';
+import { readStoryFile } from './readStory';
 
 const READ: { readonly [S in keyof Files]: (data: unknown, miss: Miss) => Files[S] | null } = {
-  pack: readPack, reach: readReach, skeleton: readSkeleton, before: (d, miss) => (isObject(d) ? { before: readBefore(d.before, miss) } : null)
+  pack: readPack, reach: readReach, skeleton: readSkeleton, story: readStoryFile, before: (d, miss) => (isObject(d) ? { before: readBefore(d.before, miss) } : null)
 };
 
 /**
@@ -36,7 +37,7 @@ export function planState(stack: Stack, contents: Contents, others?: () => Promi
   };
   const file = reader(contents);
   return {
-    world: world ?? mergeWorld(layers), own: { world: top.world, regions: top.regions, chunks: top.chunks, filters: top.filters, imports: top.imports }, file, readByAll: readByEverybody,
+    world: world ?? mergeWorld(layers), own: { world: top.world, regions: top.regions, chunks: top.chunks, filters: top.filters, stories: top.stories, imports: top.imports }, file, readByAll: readByEverybody,
     ...(others === undefined ? {} : {
       above: async (targets) => {
         const more = (await others()).filter((l) => !stack.layers.some((s) => s.library === l.library));

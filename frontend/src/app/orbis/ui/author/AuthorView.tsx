@@ -4,6 +4,7 @@
  *   ``           what needs attention and the next step        `base`      the base changed: what to look at, then "checked"
  *   `towers`     regions and towers, searched                  `tower/<id>` one tower read as a whole
  *   `layers`     what it lies on, what lies on it              `export`    a world, a region, a tower as JSON
+ *   `stories`    the stories                                    `story/<id>` one story read as a whole
  *   `imports`    the last imports, take the last one back      `ai`        what to give an AI (the app never calls one)
  *   `import`     the import, into this world
  *
@@ -25,14 +26,16 @@ import { Loading } from '../../../ui/Loading';
 import { PageHeader } from '../../../ui/PageHeader';
 import { AlsoReadsWorld } from '../../../aiAccess/AlsoReadsWorld';
 import OrbisImport from '../../../importPage/OrbisImport';
-import { openWorld, saveChange, undo } from '../../../importPage/orbisFlow';
+import { openWorld, saveChange, together, undo, type Along } from '../../../importPage/orbisFlow';
 import type { RegionId, TowerId } from '../../core/types';
-import { exportFilters, exportRegion, exportTower, exportWorld, exportedRegions } from '../../import/export';
+import { exportFilters, exportRegion, exportStories, exportTower, exportWorld, exportedRegions } from '../../import/export';
 import { findingWords } from '../../import/findings';
 import { confirmBase, type Plan } from '../../import/plan';
 import { ORBIS_JSON } from '../../import/tree';
+import { unzip, ZipError, zipOf } from '../../import/zip';
 import type { Session } from '../../run/session';
 import { createLayer, myLayers, openLayer, type Layer } from '../../store/layer';
+import { bytesOf } from '../../store/media';
 import { baseRefused } from '../../store/openness';
 import { Contents, layersOf, type Stack } from '../../store/openStack';
 import { planState } from '../../store/planState';
@@ -41,11 +44,12 @@ import type { World } from '../../world/world';
 import { handleOf } from '../OrbisHome';
 import { wordsOf } from '../wordsOf';
 import { addedTo, attention, baseChanged, lyingOn, problemAt, problemTower, regionName, search, towerName } from './authorModel';
-import { fileNameOf, TakeDocument } from './exporting';
+import { fileNameOf, saveBlob, TakeDocument } from './exporting';
 import OlderState from '../OlderState';
 import { NameSetting } from './NameSetting';
 import { CityLevel } from './CityLevel';
 import { Shelves } from './Shelves';
+import { Stories, StoryRead } from './StoryRead';
 import { Suggested } from './Suggested';
 import { TowerRead } from './TowerRead';
 import '../../../importPage/importPage.css';
@@ -126,6 +130,8 @@ export default function AuthorView({ session, stack: given, trail, go, onImporte
   } else if (stack === null || world === null) body = <Loading />;
   else if (first === 'towers') body = <Towers world={world} go={go} toMap={toMap} />;
   else if (first === 'tower' && second !== undefined) body = <TowerRead stack={stack} world={world} id={second as TowerId} picture={(f, m) => session.picture(f, m)} onMap={() => toMap(`at/${second}`)} />;
+  else if (first === 'stories') body = <Stories world={world} go={go} />;
+  else if (first === 'story' && second !== undefined) body = <StoryRead stack={stack} world={world} id={second} url={(f, m) => session.picture(f, m)} play={() => toMap(`story/${second}`)} go={go} />;
   else if (first === 'layers' && me !== undefined) body = <LayersPage stack={stack} me={me} />;
   else if (first === 'export') body = <Export stack={stack} world={world} />;
   else if (first === 'imports') body = <Imports stack={stack} writes={writes} reload={reload} />;
@@ -138,8 +144,8 @@ export default function AuthorView({ session, stack: given, trail, go, onImporte
   const title = world === null ? t('orbisAuthor.title') : wordsOf(world.title, t.lang, world.language) || t('orbisAuthor.title');
   return (
     <div className="wk-narrow ui-page aut" data-orbis="author" data-aut={first === '' ? 'overview' : first}>
-      {first !== '' && <button type="button" className="wk-link-btn aut-tap aut-back" onClick={() => go(first === 'tower' ? 'author/towers' : 'author')}>{first === 'tower' ? t('orbisAuthor.backToTowers') : t('orbisAuthor.back')}</button>}
-      <PageHeader title={first === '' ? title : first === 'tower' ? (world !== null && second !== undefined && towerName(world, second, t.lang)) || t('orbisAuthor.page.towers') : t(`orbisAuthor.page.${first}`)} meta={first === '' ? t('orbisAuthor.title') : title} />
+      {first !== '' && <button type="button" className="wk-link-btn aut-tap aut-back" onClick={() => go(first === 'tower' ? 'author/towers' : first === 'story' ? 'author/stories' : 'author')}>{first === 'tower' ? t('orbisAuthor.backToTowers') : first === 'story' ? t('orbisAuthor.backToStories') : t('orbisAuthor.back')}</button>}
+      <PageHeader title={first === '' ? title : first === 'tower' ? (world !== null && second !== undefined && towerName(world, second, t.lang)) || t('orbisAuthor.page.towers') : first === 'story' ? wordsOf(world?.stories.find((s) => s.id === second)?.title, t.lang, world?.language ?? 'en') || t('orbisAuthor.page.stories') : t(`orbisAuthor.page.${first}`)} meta={first === '' ? t('orbisAuthor.title') : title} />
       {first === '' && stack !== null && <AlsoReadsWorld areaId={stack.top.access.areaId} />}
       {older && <OlderState stack={stack} reopen={reload} open />}
       {body}
@@ -187,6 +193,7 @@ function Overview({ stack, world, writes, go, toMap, shelves }: { readonly shelv
       <button type="button" className="wk-btn aut-main" onClick={() => go(main.to)} data-aut-main="">{main.label}</button>
       <ul className="wk-box aut-rows">
         {link('author/towers', t('orbisAuthor.page.towers'), t('orbisAuthor.under.towers', { towers: world.towers.size, regions: world.regions.size }))}
+        {(world.stories.length > 0 || writes) && link('author/stories', t('orbisAuthor.page.stories'), t('orbisAuthor.under.stories', { count: world.stories.length }))}
         {ReviewLog !== null && link('author/review', t('orbisAuthor.page.review'), t('orbisAuthor.under.review'))}
         {link('author/layers', t('orbisAuthor.page.layers'), t('orbisAuthor.under.layers', { count: stack.layers.length }))}
         {link('author/export', t('orbisAuthor.page.export'), t('orbisAuthor.under.export'))}
@@ -361,7 +368,14 @@ function Export({ stack, world }: { readonly stack: Stack; readonly world: World
       <section className="wk-box aut-box" aria-label={t('orbisAuthor.export.world')} title={t('orbisAuthor.export.says')}>
         <h2 className="wk-h2">{t('orbisAuthor.export.world')}</h2>
         <TakeDocument label={t('orbisAuthor.export.worldName')} fileName={fileNameOf('orbis-world', handle)} make={() => Promise.resolve(exportWorld(state()))} />
+        <TakeZip stack={stack} state={state} />
       </section>
+      {stack.top.stories.size > 0 && (
+        <section className="wk-box aut-box" aria-label={t('orbisAuthor.export.stories')}>
+          <h2 className="wk-h2">{t('orbisAuthor.export.stories')}</h2>
+          <TakeDocument label={t('orbisAuthor.export.storiesName')} fileName={fileNameOf('orbis-story', handle)} make={() => exportStories(state())} />
+        </section>
+      )}
       {stack.top.filters.size > 0 && (
         <section className="wk-box aut-box" aria-label={t('orbisAuthor.export.filters')}>
           <h2 className="wk-h2">{t('orbisAuthor.export.filters')}</h2>
@@ -391,6 +405,30 @@ function Export({ stack, world }: { readonly stack: Stack; readonly world: World
         </label>
         {tower !== '' && <TakeDocument key={tower} label={towerName(world, tower, t.lang)} fileName={fileNameOf('orbis-tower', world.towers.get(tower as TowerId)!.name)} make={() => exportTower(state(), tower as TowerId)} />}
       </section>
+    </>
+  );
+}
+
+/** The whole layer with its sounds and pictures as one file, in the form the import takes again. */
+function TakeZip({ stack, state }: { readonly stack: Stack; readonly state: () => ReturnType<typeof planState> }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const take = async () => {
+    setBusy(true);
+    setSaid(null);
+    try {
+      const { zip, missing } = await zipOf(state(), async (file, mime) => { const got = await bytesOf(stack.top.access, file); return got instanceof Uint8Array ? new Blob([got as BlobPart], { type: mime }) : null; });
+      saveBlob(zip, fileNameOf('orbis', stack.top.world.data.handle).replace(/\.json$/, '.zip'));
+      if (missing.length > 0) setSaid(t('orbisAuthor.export.zipMissing', { list: missing.join(', ') }));
+    } catch (e) { setSaid(e instanceof Error && e.message !== '' ? e.message : t('orbisAuthor.export.failed')); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <p>{t('orbisAuthor.export.zipSays')}</p>
+      <div className="wk-actions"><button type="button" className="wk-btn aut-tap" disabled={busy} onClick={() => void take()} data-aut-zip="">{t(busy ? 'orbisAuthor.export.zipping' : 'orbisAuthor.export.zip')}</button></div>
+      {said !== null && <p className="wk-note" role="status">{said}</p>}
     </>
   );
 }
@@ -434,7 +472,7 @@ function Ai({ stack }: { readonly stack: Stack }) {
     const state = planState(stack, new Contents(stack)), world = exportWorld(state), filters = await exportFilters(state);
     return [
       t('orbisAuthor.ai.prompt'),
-      ...(['world', 'region', 'tower', 'filter'] as const).map((kind) => describe(ORBIS_JSON[kind])),
+      ...(['world', 'region', 'tower', 'filter', 'story'] as const).map((kind) => describe(ORBIS_JSON[kind])),
       t('orbisAuthor.ai.now'),
       JSON.stringify(world, null, 2), ...(filters === null ? [] : [JSON.stringify(filters, null, 2)])
     ].join('\n\n');
@@ -463,7 +501,21 @@ function Ai({ stack }: { readonly stack: Stack }) {
 function OrbisDrop({ id, onChanged, onImported, toMap, go }: { readonly id: string; readonly onImported?: (names: readonly string[]) => void; readonly onChanged: () => void; readonly toMap: (p: string) => void; readonly go: (p: string) => void }) {
   const t = useT();
   const [texts, setTexts] = useState<readonly string[]>([]);
+  const [along, setAlong] = useState<Along | undefined>(undefined);
+  const [bad, setBad] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const files = async (list: readonly File[]) => {
+    setBad(null);
+    const read: string[] = [], packs: Along[] = [];
+    for (const f of list) {
+      if (!/\.zip$/i.test(f.name)) { read.push(await f.text()); continue; }
+      try { const got = await unzip(f); read.push(...got.texts.map((x) => x.text)); packs.push(got); }
+      catch (e) { setBad(t('orbisAuthor.zipBroken', { name: f.name })); if (!(e instanceof ZipError)) throw e; return; }
+    }
+    if (read.length === 0) { if (list.length > 0) setBad(t('orbisAuthor.zipEmpty')); return; }
+    setAlong(together(packs));
+    setTexts(read);
+  };
   const openPage = (world: string, ...rest: string[]) => {
     if (world !== id) { window.location.hash = partPath('orbis', world, ...rest).slice(1); return; }
     if (rest[0] === 'author') go('author'); else toMap('');
@@ -472,7 +524,7 @@ function OrbisDrop({ id, onChanged, onImported, toMap, go }: { readonly id: stri
     return (
       <>
         <button type="button" className="wk-link-btn aut-tap aut-back" onClick={() => setTexts([])}>{t('orbisAuthor.otherDocuments')}</button>
-        <OrbisImport texts={texts} preset={id} onChanged={onChanged} onImported={onImported} openWorldPage={openPage} />
+        <OrbisImport texts={texts} along={along} preset={id} onChanged={onChanged} onImported={onImported} openWorldPage={openPage} />
       </>
     );
   }
@@ -480,12 +532,13 @@ function OrbisDrop({ id, onChanged, onImported, toMap, go }: { readonly id: stri
     <section className="wk-box aut-box">
       <label className="wk-field"><span>{t('importPage.paste')}</span><textarea className="wk-json-text" rows={8} spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t('importPage.pasteHere')} data-aut-text="" /></label>
       <div className="wk-actions">
-        <button type="button" className="wk-btn aut-tap" disabled={draft.trim() === ''} onClick={() => setTexts([draft])} data-aut-read="">{t('importPage.read')}</button>
+        <button type="button" className="wk-btn aut-tap" disabled={draft.trim() === ''} onClick={() => { setAlong(undefined); setTexts([draft]); }} data-aut-read="">{t('importPage.read')}</button>
         <label className="wk-btn wk-btn-line aut-tap aut-file">
           {t('importPage.files')}
-          <input type="file" multiple accept=".json,.txt,application/json" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void Promise.all(list.map((f) => f.text())).then((read) => { if (read.length > 0) setTexts(read); }); }} />
+          <input type="file" multiple accept=".json,.txt,application/json,.zip" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void files(list).catch(() => undefined); }} data-aut-files="" />
         </label>
       </div>
+      {bad !== null && <p className="wk-error" role="alert">{bad}</p>}
       <p><a className="wk-link-btn aut-tap" href="#/workspace/import">{t('importPage.title')}</a></p>
     </section>
   );

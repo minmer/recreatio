@@ -8,11 +8,13 @@ import type { GroupId, RegionId, TowerId } from '../core/types';
 import { arrange, pair } from './arrange';
 import { FilterDocs } from './filters';
 import type { Report } from './findings';
+import { MediaIn } from './media';
 import { Names, split } from './names';
 import { Model, type Region } from './model';
 import { MINUTE } from './shape';
 import type { Doc, DocRegion, DocTower, Say } from './shape';
 import { hiddenFrom, type PlanState } from './state';
+import { StoryDocs } from './stories';
 
 export interface Said<D> { readonly doc: number; readonly d: D }
 /** `list`: the region stands in the list of a world document, whose order counts. */
@@ -41,14 +43,19 @@ export class Apply {
   /** Shelves whose collection is refused already: what names them is not said again. */
   readonly hiddenShelves = new Set<string>();
   readonly filters: FilterDocs;
+  readonly stories: StoryDocs;
+  /** The sounds and pictures that came with the documents. */
+  readonly media: MediaIn;
   /** Titles the documents give a world that has one already: it keeps its own (`core/keepsName.ts`), the preview says so. */
   readonly fileTitles: Words[] = [];
 
-  constructor(state: PlanState, readonly docs: readonly { readonly doc: number; readonly d: Doc }[], readonly report: Report, readonly unseen: Unseen | null) {
+  constructor(state: PlanState, readonly docs: readonly { readonly doc: number; readonly d: Doc }[], readonly report: Report, readonly unseen: Unseen | null, files?: ReadonlyMap<string, Blob>) {
     this.model = new Model(state);
     this.names = new Names(this.model);
     this.world = { ...state.own.world.data };
     this.filters = new FilterDocs(this, state.own.filters);
+    this.media = new MediaIn(files, [...state.own.stories.values()].flatMap(({ data }) => data.media.flatMap((m) => (m.file === undefined ? [] : [{ file: m.file, hash: m.hash!, bytes: m.bytes! }]))), unseen !== null);
+    this.stories = new StoryDocs(this, state.own.stories);
   }
 
   say(doc: number): Say {

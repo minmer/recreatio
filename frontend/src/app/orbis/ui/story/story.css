@@ -1,0 +1,24 @@
+/* ORBIS — a story: one column like the other learning screens; picture and film above the words. Nothing here moves. */
+
+.ors-player:focus { outline: none; }
+.ors-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2) var(--wk-space-4); min-width: 0; }
+.ors-scene { display: flow-root; }
+[data-ors-type='show'] > .ors-scene, [data-ors-type='line'] > .ors-scene { min-height: 10rem; }
+.ors-scene > * + * { margin-top: var(--wk-space-3); }
+.ors-scene h2 { margin-block: 0; }
+.ors-film { display: block; width: 100%; max-height: 60vh; border-radius: var(--wk-radius-sm); }
+.ors-speaker { margin-bottom: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); font-weight: 600; }
+.ors-speaker + * { margin-top: var(--wk-space-1); }
+.ors-choice { display: grid; gap: var(--wk-space-2); }
+.ors-choice .wk-btn { justify-content: flex-start; text-align: left; }
+.ors-choice .is-done { text-decoration: line-through; }
+.ors-player .orl-step { align-items: center; }
+
+.ors-at { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.ors-at-head { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.ors-rows { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.ors-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--wk-space-1) var(--wk-space-3); width: 100%; min-height: 2.75rem; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font: inherit; text-align: left; cursor: pointer; }
+.ors-row:hover { border-color: var(--wk-accent); }
+.ors-row:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.ors-row-name { min-width: 0; overflow-wrap: anywhere; }
+.ors-tools .cg-round-btn, .ors-tools .cg-stage-speed { min-width: 2.75rem; min-height: 2.75rem; }

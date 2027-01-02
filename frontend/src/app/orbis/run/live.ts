@@ -26,6 +26,7 @@ import { lookOf } from './looks';
 import { Standing } from './standing';
 import { Trees, VisitOf } from './trees';
 import { Brought } from './brought';
+import { Stories } from './stories';
 import { Chosen } from './chosen';
 import { notThisOne } from './whoHere';
 import type { Filters } from '../core/filters';
@@ -77,6 +78,7 @@ export class LiveSession implements Session {
   private readonly pictures: Pictures;
   /** Progress from the earlier world this one was made from; `null`: there is none. */
   readonly brought: Brought | null;
+  readonly stories?: Stories;
   /** Which part of the world is chosen. */
   readonly chosen?: Chosen;
   private readonly heard = new Set<() => void>();
@@ -93,11 +95,12 @@ export class LiveSession implements Session {
     this.town = new TownStore(stack);
     this.learner = learner;
     this.doc = doc;
-    const shelf = new Shelf(world, new Contents(stack, undefined, world));
+    const contents = new Contents(stack, undefined, world), shelf = new Shelf(world, contents);
     this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: () => this.spacing.spacing, choice: () => (from.choosing ? doc.doc.choice ?? null : null), filters: from.filters ?? null, now, changed: () => { this.changed(); } });
     this.desk = new Desk({ world, standing: this.standing, shelf, now, random });
     this.trees = new Trees(this.desk);
     this.pictures = new Pictures(stack.layers);
+    if (world.stories.length > 0) this.stories = new Stories({ world, standing: this.standing, desk: this.desk, doc, contents, layers: stack.layers, now, changed: () => { this.changed(); } });
     this.brought = Brought.of({ layer: stack.top, world, learner, standing: this.standing, spacingWith: (past) => this.spacingWith(past).spacing, now, changed: () => { this.changed(); } });
     if (this.brought !== null) void this.brought.look().catch(() => undefined);
 
@@ -331,6 +334,7 @@ export class LiveSession implements Session {
     for (const end of this.ends) end();
     this.heard.clear();
     this.pictures.close();
+    this.stories?.close();
     this.desk.shelf.clear();
     await Promise.all([keep, this.learner.flush().catch(() => undefined).then(() => this.learner.keepCopies()).catch(() => undefined), this.doc.save().catch(() => undefined)]);
   }

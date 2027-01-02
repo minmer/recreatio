@@ -16,6 +16,7 @@ import type { Spacing } from '../../cogita/knowness';
 import type { Stack } from '../store/openStack';
 import type { TownPlaces } from '../store/town';
 import type { Brought } from './brought';
+import type { Stories } from './stories';
 import type { Chosen } from './chosen';
 import type { Needs } from './ways';
 import type { World } from '../world/world';
@@ -178,6 +179,9 @@ export interface Session {
 
   /** Which part of the world this learner has chosen, and what there is to choose (`chosen.ts`). Nothing chosen: everything here is as in a world without filters. Left out: nothing can be chosen here. */
   readonly chosen?: Chosen;
+
+  /** The stories of this world, and where this learner stands in them (`stories.ts`). Left out: there are none. */
+  readonly stories?: Stories;
 
   /** Where one was last: the map's camera and the open tower or region. */
   place(): string | null;

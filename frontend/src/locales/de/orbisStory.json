@@ -1,0 +1,42 @@
+{
+  "name": "Geschichten",
+  "none": "Hier gibt es noch keine Geschichten.",
+  "gone": "Diese Geschichte gibt es in der Welt nicht mehr.",
+  "more": {
+    "one": "noch {count} Geschichte",
+    "other": "noch {count} Geschichten"
+  },
+  "minutes": {
+    "one": "etwa {count} Minute",
+    "other": "etwa {count} Minuten"
+  },
+  "questions": {
+    "one": "{count} Frage",
+    "other": "{count} Fragen"
+  },
+  "sound": "mit Ton",
+  "is": {
+    "open": "begonnen",
+    "done": "zu Ende erzählt"
+  },
+  "leave": "Zum Anfang",
+  "begin": "Beginnen",
+  "goOn": "Weiter erzählen",
+  "again": "Noch einmal erzählen",
+  "fresh": "Von vorn",
+  "needs": "Gut vorher zu wissen",
+  "needsSays": "Nichts ist gesperrt: Du kannst trotzdem beginnen.",
+  "introduces": "Führt weiter zu: {list}",
+  "over": "Die Geschichte ist erzählt.",
+  "nextTowers": "Was du jetzt lernen kannst",
+  "progress": "Wie weit die Geschichte ist",
+  "choose": "Wie geht es weiter?",
+  "tried": "schon gewählt",
+  "rest": "Ein guter Ort zum Aufhören: {name}",
+  "predict": "Rate einfach: Das zählt nicht.",
+  "noQuestion": "Die Frage, die hier stand, lässt sich nicht zeigen. Die Geschichte geht ohne sie weiter.",
+  "turns": {
+    "one": "weiter in {count} s",
+    "other": "weiter in {count} s"
+  }
+}

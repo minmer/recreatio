@@ -124,7 +124,7 @@ Reuse what fits: question types, slides, drawings, scenes, the import page (`cog
 - **Height:** the smallest number of different towers needed beforehand in total. With several entrances the exact minimum cannot be computed quickly in general. Go from the bottom up, take for each tower the entrance with the smallest set, and count shared towers once (P).
 - Height and position are computed once for everybody and stored. The author writes only content, prerequisites and covers. After a change, only what is affected is computed again.
 - No circle in prerequisites, across all entrances, and no circle in covers.
-- Stories, laboratories and lessons do not exist in Orbis yet. Leave room for them, do not build them.
+- Stories, laboratories and lessons do not exist in Orbis yet. Leave room for them, do not build them. (Stories were ordered and built on 2027-01-02: [DECISIONS.md](DECISIONS.md), D112.)
 
 ### 4.2 Questions and groups
 

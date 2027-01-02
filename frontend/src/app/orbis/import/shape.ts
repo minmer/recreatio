@@ -6,7 +6,8 @@
 import { isObject } from '../../core/jsonKit';
 import { QUESTION_TYPES } from '../../cogita/questionTypes';
 import { FIRST_MAX, FIRST_MIN, GROWTH_MAX, GROWTH_MIN, UNIT_MS } from '../../cogita/spacing';
-import type { Saying, Slide, Words } from '../content/content';
+import { readSync, type SyncSpan } from '../../cogita/story/sync';
+import { STEP_TYPES, type Saying, type Slide, type StepType, type StoryValue, type Words } from '../content/content';
 import { CLASS_MAX } from '../core/filters';
 import { isLangMap } from '../questions/card';
 import type { ErrorCode, Finding, WarningCode } from './findings';
@@ -15,13 +16,14 @@ import { ASK_ELSEWHERE, ASK_SHARED, COMPUTED, DOCUMENT, NAME, OWN_OR_BASE, type 
 
 interface At { readonly at: string }
 interface Named extends At { readonly name: string; readonly was?: string }
-export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: { readonly alt?: Words } | null; readonly groups?: readonly string[]; readonly picture?: Slide['picture'] | null; readonly says?: readonly (Saying & At)[] | null }
+export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: At & { readonly alt?: Words; readonly package?: string } | null; readonly audio?: DocSound | null; readonly groups?: readonly string[]; readonly picture?: Slide['picture'] | null; readonly says?: readonly (Saying & At)[] | null }
+export interface DocSound extends At { readonly package?: string; readonly words?: Words | null; /** Only at a question: `false` is only read aloud. */ readonly needed?: boolean }
 export interface DocPicture extends Named { readonly board?: unknown }
 export interface DocEntrance extends Named { readonly title?: Words | null; readonly needs?: readonly string[]; readonly slides?: readonly DocSlide[] }
 export interface DocGroup extends Named { readonly title?: Words }
 export interface DocMistake extends At { readonly answer: unknown; readonly loses: Readonly<Record<string, number>> }
 export interface DocQuestion extends Named {
-  readonly groups?: readonly string[]; readonly covers?: Readonly<Record<string, number>>; readonly ask?: Readonly<Record<string, unknown>>; readonly mistakes?: readonly DocMistake[];
+  readonly groups?: readonly string[]; readonly covers?: Readonly<Record<string, number>>; readonly ask?: Readonly<Record<string, unknown>>; readonly audio?: DocSound | null; readonly mistakes?: readonly DocMistake[];
 }
 export interface DocBridge extends Named { readonly to?: string; readonly slides?: readonly DocSlide[] }
 export interface DocRest extends At { readonly on: string; readonly place?: string; readonly role?: string }
@@ -43,12 +45,31 @@ export interface DocFilter extends Named, DocThings {
   readonly title?: Words; readonly for?: Words; readonly curriculum?: DocTitled | null; readonly subject?: DocTitled; readonly class?: number; readonly since?: number | null; readonly except?: DocThings; readonly remove?: DocThings;
 }
 
+export type DocWhen =
+  | { readonly value: string; readonly is?: StoryValue; readonly atLeast?: number; readonly atMost?: number } | { readonly step: string; readonly is: string } | { readonly visited: string; readonly is?: boolean }
+  | { readonly group: string; readonly atLeast?: number; readonly atMost?: number } | { readonly tower: string; readonly won?: boolean } | { readonly any: readonly DocWhen[] } | { readonly not: readonly DocWhen[] };
+type Effect = { readonly set?: Readonly<Record<string, StoryValue>>; readonly add?: Readonly<Record<string, number>> };
+export interface DocOption extends At, Effect { readonly name?: string; readonly text: Words; readonly to: string | null; readonly when?: readonly DocWhen[] }
+export const WAYS = ['next', 'yes', 'no', 'right', 'wrong', 'partial'] as const;
+export interface DocStep extends Named, Effect, Partial<Record<(typeof WAYS)[number], string | null>> {
+  readonly type?: StepType; readonly title?: Words | null; readonly text?: Words | null; readonly speaker?: Words | null; readonly drawing?: unknown; readonly image?: string | null; readonly alt?: Words; readonly audio?: string | null;
+  readonly piece?: readonly [number, number] | null; readonly sync?: readonly SyncSpan[] | null; readonly syncFile?: string; readonly music?: string | null; readonly video?: string | null; readonly rest?: Words | null; readonly question?: string;
+  readonly predict?: boolean; readonly options?: readonly DocOption[]; readonly once?: boolean; readonly when?: readonly DocWhen[];
+}
+export interface DocMedium extends Named { readonly title?: Words; readonly mime?: string; readonly duration?: number; readonly package?: string }
+export type DocLinks = At & { readonly towers?: readonly string[]; readonly groups?: readonly string[] };
+export interface DocStory extends Named {
+  readonly title?: Words; readonly says?: Words; readonly regions?: readonly string[]; readonly towers?: readonly string[]; readonly groups?: readonly string[]; readonly needs?: DocLinks; readonly introduces?: DocLinks; readonly minutes?: number;
+  readonly start?: string; readonly pause?: number; readonly media?: readonly DocMedium[]; readonly steps?: readonly DocStep[]; readonly remove?: At & { readonly steps?: readonly string[]; readonly media?: readonly string[] };
+}
+
 interface Head extends At { readonly collection?: string; readonly state?: number }
 export interface WorldDoc extends Head { readonly kind: 'world'; readonly world?: DocWorld; readonly regions?: readonly DocRegion[]; readonly remove?: At & { readonly regions?: readonly string[]; readonly shelves?: readonly string[] } }
 export interface RegionDoc extends Head { readonly kind: 'region'; readonly region?: DocRegion; readonly towers?: readonly DocTower[]; readonly remove?: At & { readonly towers?: readonly string[] } }
 export interface TowerDoc extends Head { readonly kind: 'tower'; readonly region?: string; readonly tower?: DocTower }
 export interface FilterDoc extends Head { readonly kind: 'filter'; readonly filters?: readonly DocFilter[]; readonly remove?: At & { readonly filters?: readonly string[] } }
-export type Doc = WorldDoc | RegionDoc | TowerDoc | FilterDoc;
+export interface StoryDoc extends Head { readonly kind: 'story'; readonly stories?: readonly DocStory[]; readonly remove?: At & { readonly stories?: readonly string[] } }
+export type Doc = WorldDoc | RegionDoc | TowerDoc | FilterDoc | StoryDoc;
 
 export interface Say {
   readonly error: (path: string, code: ErrorCode, values?: Finding['values']) => void;
@@ -109,8 +130,32 @@ function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unk
       return out;
     }
     case 'ask': return isObject(v) ? ask(v, path, say) : wrong(sort);
+    case 'stepType': return (STEP_TYPES as readonly unknown[]).includes(v) ? v : wrong(sort);
+    case 'medium': return typeof v === 'string' && v.trim() !== '' ? v.trim() : wrong(sort);
+    case 'span': return Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && x >= 0) && v[1] > v[0] ? v : wrong(sort);
+    case 'sync': { const spans = readSync(v); return Array.isArray(v) && spans.length === v.length ? spans : wrong(sort); }
+    case 'values': return isObject(v) && Object.values(v).every(isValue) ? v : wrong(sort);
+    case 'sums': return isObject(v) && Object.values(v).every((x) => typeof x === 'number' && Number.isFinite(x)) ? v : wrong(sort);
+    case 'when': { const all = (Array.isArray(v) ? v : [v]).map(condition); return all.length > 0 && all.every((c) => c !== null) ? all : wrong(sort); }
     case 'any': case 'fixed': return v;
   }
+}
+
+const isValue = (v: unknown): v is StoryValue => typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+const CONDITIONS: Readonly<Record<string, readonly string[]>> = { value: ['is', 'atLeast', 'atMost'], step: ['is'], visited: ['is'], group: ['atLeast', 'atMost'], tower: ['won'], any: [], not: [] };
+/** One condition of a story: exactly one of the seven, with what belongs to it. `null`: none. */
+function condition(v: unknown): DocWhen | null {
+  if (!isObject(v)) return null;
+  const sorts = Object.keys(v).filter((k) => CONDITIONS[k] !== undefined), sort = sorts[0];
+  if (sorts.length !== 1 || sort === undefined || Object.keys(v).some((k) => k !== sort && !CONDITIONS[sort]!.includes(k))) return null;
+  if (sort === 'any' || sort === 'not') {
+    const inner = (Array.isArray(v[sort]) ? v[sort] as unknown[] : [v[sort]]).map(condition);
+    return inner.length > 0 && inner.every((c): c is DocWhen => c !== null) ? { [sort]: inner } as unknown as DocWhen : null;
+  }
+  const number = (k: string): boolean => v[k] === undefined || (typeof v[k] === 'number' && Number.isFinite(v[k])), some = v.atLeast !== undefined || v.atMost !== undefined;
+  const good = typeof v[sort] === 'string' && v[sort] !== '' && number('atLeast') && number('atMost')
+    && (sort === 'value' ? (v.is === undefined ? some : isValue(v.is) && !some) : sort === 'step' ? typeof v.is === 'string' : sort === 'visited' ? v.is === undefined || typeof v.is === 'boolean' : sort === 'group' ? some : v.won === undefined || typeof v.won === 'boolean');
+  return good ? v as unknown as DocWhen : null;
 }
 
 /** The question itself: fields of a knowledge base are refused with the place where Orbis has them. */
@@ -152,7 +197,7 @@ function fieldValue(field: FieldSpec, v: unknown, path: string, key: string, say
   const { sort } = field;
   if (typeof sort === 'string') return value(sort, v, path, key, say);
   if (field.list !== true) {
-    const raw = field.short === true && typeof v === 'string' ? { name: v } : v;
+    const raw = field.short !== undefined && typeof v === 'string' ? { [field.short === true ? 'name' : field.short]: v } : v;
     if (!isObject(raw)) { say.error(path, 'wrongType', { field: key, want: 'object' }); return undefined; }
     const one = read(sort, raw, path, say);
     /* What cannot be named says nothing; that it is missing is said already. */
@@ -177,5 +222,6 @@ function fieldValue(field: FieldSpec, v: unknown, path: string, key: string, say
 export function readDocument(kind: DocKind, v: Record<string, unknown>, say: Say): Doc {
   /* Without a list and with nothing to remove it would be taken in without a word, and nothing would come of it. */
   if (kind === 'filter' && v.filters == null && !(isObject(v.remove) && v.remove.filters != null)) say.error('filters', 'missing', { field: 'filters' });
+  if (kind === 'story' && v.stories == null && !(isObject(v.remove) && v.remove.stories != null)) say.error('stories', 'missing', { field: 'stories' });
   return { ...read(DOCUMENT[kind], v, '', say), kind } as unknown as Doc;
 }

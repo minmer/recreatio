@@ -12,7 +12,7 @@ import { useT } from '../core/i18n';
 import { useTrial } from '../core/trials';
 import { useKeepPage } from '../core/useKeepPage';
 import { PageHeader } from '../ui/PageHeader';
-import { isLexicon, readDocuments, stepsOf, type Doc, type Put, type Step } from './documents';
+import { isLexicon, orbisPack, readDocuments, stepsOf, type Doc, type Put, type Step } from './documents';
 import { Elsewhere } from './Elsewhere';
 import { readText } from './formats';
 import { heldNow, letGo, setLeft } from './held';
@@ -61,13 +61,15 @@ export default function ImportPage() {
   };
   /* 2026-12-31 (behind the switch) — a ZIP with the text of a book and its pictures: the text goes the ordinary way, the pictures wait for it. */
   const packs = useTrial('sources');
-  const unpack = async (f: File): Promise<Put> => {
+  const unpack = async (f: File): Promise<Put | Put[]> => {
+    const orbis = await orbisPack(f);
+    if (orbis !== null) return orbis;
     if (!packs) return { name: f.name, text: '' };
     try { const { openTextPack } = await import('../library/figures/importPictures'); return { name: f.name, text: await openTextPack(f) }; }
     catch (e) { return { name: f.name, text: '', why: e instanceof Error ? e.message : '' }; }
   };
   const files = async (list: readonly File[]) => {
-    add(await Promise.all(list.map(async (f) => (/\.zip$/i.test(f.name) ? unpack(f) : { name: f.name, text: await f.text() }))));
+    add((await Promise.all(list.map(async (f) => (/\.zip$/i.test(f.name) ? unpack(f) : { name: f.name, text: await f.text() })))).flat());
   };
   const clear = () => { setPut([]); setDraft(''); setChosen(null); setDone(new Set()); };
 
@@ -180,7 +182,7 @@ function One({ step, steps, done, mark, choose }: {
   const after = steps.find((s) => s.key !== step.key && !done.has(s.key));
   const next = after === undefined ? undefined : { label: t('importPage.steps.next', { what: stepWords(t, after) }), run: () => { choose(after.key); window.scrollTo(0, 0); } };
   return waiting === null
-    ? <OrbisImport texts={texts} next={next} onImported={() => mark(step.key, true)} onUndone={() => mark(step.key, false)} />
+    ? <OrbisImport texts={texts} along={step.kind === 'orbis' ? step.along : undefined} next={next} onImported={() => mark(step.key, true)} onUndone={() => mark(step.key, false)} />
     : <Elsewhere doc={waiting} onOpened={() => mark(step.key, true)} />;
 }
 

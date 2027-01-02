@@ -19,7 +19,7 @@ export const BY_FORMAT: Readonly<Record<string, ImportId>> = {
   'recreatio/calendar': 'calendar', 'recreatio/scheme': 'calendar-scheme', 'recreatio/plan': 'calendar-plan', 'recreatio/tasks': 'tasks', 'recreatio/masses': 'masses',
   'recreatio/bookings': 'bookings', 'recreatio/registry': 'registry', 'recreatio/entries': 'form-entries', 'recreatio/contacts': 'contacts', 'recreatio/roles': 'roles',
   'recreatio/chat': 'chat', 'recreatio/lamps': 'lamps', 'recreatio/persons': 'persons', 'recreatio/workspace-view': 'workspace-view', 'recreatio/collection-set': 'collection-set',
-  'recreatio/orbis-world': 'orbis-world', 'recreatio/orbis-region': 'orbis-region', 'recreatio/orbis-tower': 'orbis-tower', 'recreatio/orbis-filter': 'orbis-filter',
+  'recreatio/orbis-world': 'orbis-world', 'recreatio/orbis-region': 'orbis-region', 'recreatio/orbis-tower': 'orbis-tower', 'recreatio/orbis-filter': 'orbis-filter', 'recreatio/orbis-story': 'orbis-story',
   /* No check in the registry: a recording session of the Cantorium. */
   'recreatio.cantorium.session': 'cantorium'
 };

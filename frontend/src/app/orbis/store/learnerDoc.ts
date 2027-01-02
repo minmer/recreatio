@@ -1,6 +1,6 @@
 /**
  * ORBIS STORE — WHAT A LEARNER SET FOR ONE WORLD, apart from the answers: the goals, the bridges already seen, the place where one was
- * last, and which part of the world was chosen (`choice.ts`, which has a second place for it). One small document per learner and world. At the service it is a `values` batch: of that kind only the newest is kept
+ * last, where one stands in a story, and which part of the world was chosen (`choice.ts`, which has a second place for it). One small document per learner and world. At the service it is a `values` batch: of that kind only the newest is kept
  * (`Cogita.cs`), so it takes no room. It lies under the opened world, in the learner's own area, sealed for the learner alone.
  *
  *   between devices   every part has its own time; before sending, what the others wrote is fetched and merged
@@ -19,6 +19,18 @@ import { DEVICE, placeOf, type Place } from './place';
 import { finite, text } from './read';
 
 export interface DocGoal { readonly kind: 'tower' | 'region'; readonly id: string }
+/** Where somebody stands in a story. Everything else follows from the way (`content/story.ts`). */
+export interface DocStory {
+  readonly at: number;
+  /** `null`: at its end; the next time it begins anew. */
+  readonly step: string | null;
+  /** Seconds into the sound of this step. */
+  readonly second?: number;
+  readonly way: readonly (readonly [step: string, exit: string])[];
+  /** When it was last finished, and how often. */
+  readonly done?: number;
+  readonly times?: number;
+}
 export interface Doc {
   readonly goals: { readonly at: number; readonly list: readonly DocGoal[] };
   /** Bridge → when it was first seen. */
@@ -26,24 +38,38 @@ export interface Doc {
   readonly place: { readonly at: number; readonly text: string } | null;
   /** How far apart repetitions lie in this world; `own: null`: as the author or the app has it. */
   readonly spacing: { readonly at: number; readonly own: Spacing | null };
+  /** By story; left out: none was ever begun. A program from before the stories leaves it out when it writes; what this device has goes out again with the next change. */
+  readonly stories?: Readonly<Record<string, DocStory>>;
   /** Left out: nothing was ever chosen here. */
   readonly choice?: DocChoice;
 }
 const EMPTY: Doc = { goals: { at: 0, list: [] }, seen: {}, place: null, spacing: { at: 0, own: null } };
 const GOALS_MAX = 200;
 const PLACE_MAX = 4000;
+/** So many steps of a way are kept; whoever walks in circles longer than that goes on a little earlier. */
+const WAY_MAX = 1000;
+
+function readStories(raw: unknown): Record<string, DocStory> | null {
+  const out: Record<string, DocStory> = {};
+  for (const [id, s] of Object.entries(isObject(raw) ? raw : {})) {
+    if (!isObject(s) || !finite(s.at)) continue;
+    const way = (Array.isArray(s.way) ? s.way as unknown[] : []).filter((e): e is [string, string] => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string').slice(0, WAY_MAX).map(([step, exit]) => [step, exit] as const);
+    out[id] = { at: s.at, step: text(s.step) === '' ? null : text(s.step), ...(finite(s.second) && s.second > 0 ? { second: s.second } : {}), way, ...(finite(s.done) ? { done: s.done } : {}), ...(finite(s.times) && s.times > 0 ? { times: s.times } : {}) };
+  }
+  return Object.keys(out).length === 0 ? null : out;
+}
 
 function readDoc(raw: unknown): Doc | null {
   if (!isObject(raw) || raw.orbis !== 1) return null;
   const goals = isObject(raw.goals) && finite(raw.goals.at) && Array.isArray(raw.goals.list) ? raw.goals : null;
   const list = (goals?.list as unknown[] | undefined ?? []).filter((g): g is DocGoal => isObject(g) && (g.kind === 'tower' || g.kind === 'region') && text(g.id) !== '');
-  const choice = readChoice(raw.choice);
+  const choice = readChoice(raw.choice), stories = readStories(raw.stories);
   const place = isObject(raw.place) && finite(raw.place.at) && text(raw.place.text) !== '' ? { at: raw.place.at, text: text(raw.place.text) } : null;
   return {
     goals: goals === null ? EMPTY.goals : { at: goals.at as number, list: list.slice(0, GOALS_MAX).map((g) => ({ kind: g.kind, id: g.id })) },
     seen: isObject(raw.seen) ? Object.fromEntries(Object.entries(raw.seen).filter((e): e is [string, number] => finite(e[1]))) : {}, place,
     spacing: isObject(raw.spacing) && finite(raw.spacing.at) ? { at: raw.spacing.at, own: readSpacing(raw.spacing.own) ?? null } : EMPTY.spacing,
-    ...(choice === null ? {} : { choice })
+    ...(stories === null ? {} : { stories }), ...(choice === null ? {} : { choice })
   };
 }
 
@@ -53,11 +79,18 @@ export function mergeDocs(a: Doc, b: Doc): Doc {
   const seen: Record<string, number> = { ...a.seen };
   for (const [id, at] of Object.entries(b.seen)) seen[id] = Math.min(at, seen[id] ?? Infinity);
   const choice = laterChoice(a.choice ?? null, b.choice ?? null);
-  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place), spacing: later(a.spacing, b.spacing), ...(choice === null ? {} : { choice }) };
+  const stories: Record<string, DocStory> = { ...a.stories };
+  for (const [id, s] of Object.entries(b.stories ?? {})) {
+    const had = stories[id];
+    if (had === undefined) { stories[id] = s; continue; }
+    const done = Math.max(had.done ?? 0, s.done ?? 0), times = Math.max(had.times ?? 0, s.times ?? 0), { done: _d, times: _t, ...now } = later(had, s);
+    stories[id] = { ...now, ...(done === 0 ? {} : { done }), ...(times === 0 ? {} : { times }) };
+  }
+  return { goals: later(a.goals, b.goals), seen, place: a.place === null ? b.place : b.place === null ? a.place : later(a.place, b.place), spacing: later(a.spacing, b.spacing), ...(Object.keys(stories).length === 0 ? {} : { stories }), ...(choice === null ? {} : { choice }) };
 }
-const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place, d.spacing, d.choice ?? null]);
+const signOf = (d: Doc): string => JSON.stringify([d.goals, Object.entries(d.seen).sort((x, y) => (x[0] < y[0] ? -1 : 1)), d.place, d.spacing, d.choice ?? null, ...(d.stories === undefined ? [] : [Object.entries(d.stories).sort((x, y) => (x[0] < y[0] ? -1 : 1)).map(([id, s]) => [id, s.at, s.step, s.second ?? 0, s.way, s.done ?? 0, s.times ?? 0])])]);
 /** Did somebody set anything there that is worth taking along? The place on the map alone is not. */
-const saysSomething = (d: Doc): boolean => d.goals.list.length > 0 || d.choice !== undefined;
+const saysSomething = (d: Doc): boolean => d.goals.list.length > 0 || d.choice !== undefined || d.stories !== undefined;
 
 const HERE = 'orbis-doc:';
 const keyOf = (world: LayerId, holder: Holder): string => `${HERE}${world}:${holderKey(holder)}`;
@@ -65,6 +98,8 @@ const keyOf = (world: LayerId, holder: Holder): string => `${HERE}${world}:${hol
 /** Goals and bridges go out soon, the place seldom: it changes with every step on the map. */
 const SOON = 4000;
 const PLACE_EVERY = 90_000;
+/** A story turns its pages by itself: not every one of them is sent. Leaving sends it at once. */
+const STORY_EVERY = 20_000;
 
 export class LearnerDoc {
   doc: Doc = EMPTY;
@@ -113,6 +148,15 @@ export class LearnerDoc {
     if (choice === null || laterChoice(this.doc.choice ?? null, choice) === this.doc.choice) return;
     this.change({ ...this.doc, choice }, SOON);
     this.heard();
+  }
+  /** `quiet`: only the second has moved. On this device it stands at once: a tab may be closed in the middle of a story. */
+  setStory(id: string, now: DocStory, quiet = false): void {
+    this.change({ ...this.doc, stories: { ...this.doc.stories, [id]: { ...now, way: now.way.slice(0, WAY_MAX) } } }, quiet ? PLACE_EVERY : now.step === null ? SOON : STORY_EVERY);
+    this.going = this.going.then(() => this.keepHere()).catch(() => undefined);
+  }
+  private async keepHere(): Promise<void> {
+    if (this.holder.kind === 'local') await this.send();
+    else await placeOf(this.holder).put(keyOf(this.world, this.holder), await sealForHolder(this.holder, this.world, JSON.stringify({ orbis: 1, ...this.doc })));
   }
   setPlace(place: string, at: number): void {
     if (place.length <= PLACE_MAX && place !== this.doc.place?.text) this.change({ ...this.doc, place: place === '' ? null : { at, text: place } }, PLACE_EVERY);

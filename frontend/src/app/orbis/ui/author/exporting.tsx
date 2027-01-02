@@ -4,6 +4,15 @@ import { useState } from 'react';
 
 import { useT } from '../../../core/i18n';
 
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function TakeDocument({ label, fileName, make }: { readonly label: string; readonly fileName: string; readonly make: () => Promise<unknown> }) {
   const t = useT();
   const [text, setText] = useState<string | null>(null);
@@ -34,13 +43,7 @@ export function TakeDocument({ label, fileName, make }: { readonly label: string
   };
   const download = async () => {
     const made = await get();
-    if (made === null) return;
-    const url = URL.createObjectURL(new Blob([made], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (made !== null) saveBlob(new Blob([made], { type: 'application/json' }), fileName);
   };
 
   return (

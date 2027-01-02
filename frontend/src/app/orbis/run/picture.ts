@@ -1,34 +1,13 @@
 /** ORBIS — A PICTURE OF A SLIDE: a sealed file of the layer whose slide names it, opened for this tab. */
 
-import { openFileBytes } from '../../cogita/files';
-import { keepFile, keptFile } from '../../core/keptFiles';
-import { Unreachable } from '../../core/session';
+import { cleanSvgFile } from '../../cogita/media/svgClean';
 import type { Access } from '../store/access';
 import type { Fault } from '../store/faults';
+import { bytesOf } from '../store/media';
 import { troubleOf } from './desk';
 
-async function bytesOf(access: Access, file: string): Promise<Uint8Array | Fault> {
-  const about = { library: access.library, file };
-  const open = async (sealed: { readonly bytes: Uint8Array; readonly epoch: number | null }): Promise<Uint8Array | null> => {
-    const key = await access.key(sealed.epoch ?? access.nameEpoch);
-    return key === undefined ? null : openFileBytes(key, file, sealed.bytes);
-  };
-  const kept = await keptFile(file).catch(() => null);
-  const here = kept === null ? null : await open(kept);
-  if (here !== null) return here;
-  try {
-    const came = await access.file(file);
-    if (typeof came === 'number') return { code: came === 404 || came === 410 ? 'fileMissing' : came >= 500 ? 'offline' : came === 401 ? 'signedOut' : 'noAccess', ...about };
-    const plain = await open(came);
-    if (plain === null) return { code: 'fileLocked', ...about };
-    void keepFile(file, came.bytes, came.epoch).catch(() => undefined);
-    return plain;
-  } catch (e) {
-    return { code: e instanceof Unreachable ? 'offline' : 'refused', ...about, detail: e instanceof Error ? e.message : '' };
-  }
-}
-
-const SAFE = /^image\/(png|jpeg|webp|gif|avif|bmp)$/;
+/** What a tab shows or plays; everything else is only bytes. A drawing (SVG) is cleaned once more: whoever opens it by itself opens it as a page. */
+const SAFE = /^(image\/(png|jpeg|webp|gif|avif|bmp)|audio\/[\w.+-]+|video\/[\w.+-]+)$/;
 
 export class Pictures {
   private readonly urls = new Map<string, Promise<string>>();
@@ -47,7 +26,10 @@ export class Pictures {
     const faults: Fault[] = [];
     for (const { access } of [...this.layers].reverse()) {
       const got = await bytesOf(access, file);
-      if (got instanceof Uint8Array) return URL.createObjectURL(new Blob([got as BlobPart], { type: SAFE.test(mime) ? mime : 'application/octet-stream' }));
+      if (got instanceof Uint8Array) {
+        const svg = mime !== 'image/svg+xml' ? null : await cleanSvgFile(new File([got as BlobPart], 'picture.svg', { type: mime }));
+        return URL.createObjectURL(svg?.file ?? new Blob([got as BlobPart], { type: SAFE.test(mime) ? mime : 'application/octet-stream' }));
+      }
       faults.push(got);
     }
     throw troubleOf(faults)!;

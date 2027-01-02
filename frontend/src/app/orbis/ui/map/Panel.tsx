@@ -15,6 +15,7 @@ import type { PartView } from '../../run/chosen';
 import type { Session } from '../../run/session';
 import { Invites } from '../choice/Invites';
 import { TowerSays } from '../choice/TowerSays';
+import { StoriesAt } from '../story/StoryRows';
 import type { MapIndex } from './model';
 
 export interface Actions {
@@ -151,6 +152,7 @@ export function RegionPanel({ id, session, index, words, close, open, go, part =
           {town !== undefined && <button type="button" className="wk-btn wk-btn-line" data-orb-to-town="" onClick={town}>{t('orbisTown.open')}</button>}
         </div>
       )}
+      <StoriesAt session={session} kind="region" id={id} open={open} />
     </Shell>
   );
 }
@@ -213,6 +215,7 @@ export function TowerPanel({ id, session, index, words, close, open, go, select,
           ]}
         />
       </div>
+      <StoriesAt session={session} kind="tower" id={id} open={open} />
       {above.length > 0 && (
         <details className="orb-above">
           <summary>{t('orbisMap.panel.above', { count: above.length })}</summary>

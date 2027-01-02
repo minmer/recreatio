@@ -3,7 +3,8 @@
     "world": "Orbis: die Welt",
     "region": "Orbis: eine Region mit ihren Türmen",
     "tower": "Orbis: ein Turm",
-    "filter": "Orbis: Filter"
+    "filter": "Orbis: Filter",
+    "story": "Orbis: Geschichten"
   },
   "refused": "Dieses Dokument gehört zu Orbis („{format}“). Öffne die Orbis-Welt, für die es gedacht ist, und importiere es dort.",
   "place": {
@@ -36,7 +37,14 @@
     "class": "eine ganze Zahl von 0 bis 99",
     "year": "ein Jahr wie 2023",
 
-    "level": "eine ganze Zahl von 1 bis 9"
+    "level": "eine ganze Zahl von 1 bis 9",
+    "stepType": "show, line, question, choice, condition, set oder end",
+    "when": "eine Bedingung wie {\"value\": \"mut\", \"atLeast\": 2}, {\"step\": \"frage\", \"is\": \"right\"}, {\"visited\": \"hoehle\"}, {\"group\": \"turm/gruppe\", \"atLeast\": 60}, {\"tower\": \"turm\", \"won\": true}, {\"any\": [ … ]}, {\"not\": [ … ]} oder eine Liste davon",
+    "values": "ein Objekt aus Werten wie {\"mut\": 2, \"lampe\": true}",
+    "sums": "ein Objekt aus Zahlen wie {\"mut\": 1}",
+    "span": "zwei Sekundenangaben wie [12.5, 18]",
+    "sync": "eine Liste wie [{\"t\": [0, 2.4], \"text\": \"…\"}]",
+    "medium": "der Name eines Mediums der Geschichte oder sein Pfad im ZIP wie „media/stimme.mp3“"
   },
   "elsewhere": {
     "covers": "Schreibe „covers“ neben „ask“, mit Prozent: {\"tower/group\": 60}.",
@@ -133,7 +141,7 @@
     "goneKept": { "says": "„{ref}“ gibt es nicht mehr, der Verweis bleibt leer stehen.", "do": "Nimm ihn heraus oder nenne etwas anderes an seiner Stelle." },
     "shelfUnknown": { "says": "„{on}“ in diesem Text nennt kein Regal dieser Welt und führt deshalb nirgendwohin.", "do": "Regale hier: {known}. Ein neues Regal steht in „shelves“ der Welt." },
     "shelfOpen": { "says": "Das Regal „{name}“ hat noch keine Sammlung, seine Verweise führen also nirgendwohin.", "do": "Wähle die Sammlung auf der Autorenseite dieser Welt unter „Regale“." },
-    "pictureMissing": { "says": "Die Folie „{name}“ hat noch kein Bild, deshalb wird seine Beschreibung nicht gespeichert.", "do": "Füge das Bild in der App ein; ein Dokument trägt nur die Worte dazu." },
+    "pictureMissing": { "says": "Die Folie „{name}“ hat noch kein Bild, deshalb wird seine Beschreibung nicht gespeichert.", "do": "Importiere ein ZIP und schreibe den Pfad des Bildes in „package“, etwa „media/eisbahn.png“." },
     "baseChanged": { "says": "Die Basis hat sich geändert, seit diese Welt zuletzt geprüft wurde.", "do": "Mit diesem Import wird die ganze Welt neu gegen sie geprüft." },
     "oldProblems": { "says": "Diese Welt hatte schon vor diesem Import offene Probleme (Anzahl: {count}).", "do": "Du findest sie auf der Seite der Welt." },
     "stateAhead": { "says": "Das Dokument nennt den Stand {state}, die Welt ist aber erst bei {now}.", "do": "Prüfe, ob es aus einer anderen Welt stammt oder aus einem Import, der zurückgenommen wurde." },
@@ -160,13 +168,37 @@
     "filterAskedAlone": { "says": "In „{name}“ werden Fragen gestellt, obwohl sie etwas brauchen, das nicht an ist, denn ihre Gruppe hat keine andere ({count}): {list}.", "do": "Jeder dieser Gruppen eine Frage geben, die ohne auskommt, oder das Nötige nennen. Sonst wird jemand nach etwas gefragt, das ihm nie begegnet ist." },
     "filterTwoTowers": { "says": "In „{name}“ prüfen Fragen auch eine Gruppe eines anderen Turms, die nicht an ist ({count}): {list}. Sie warten und holen diesen Turm nicht herein.", "do": "Auch die andere Gruppe nennen oder die Frage ausnehmen." },
     "filterNoSlide": { "says": "In „{name}“ sind Gruppen an, zu denen keine Folie gezeigt wird ({count}): {list}.", "do": "Die Gruppe bei einer Folie unter „groups“ nennen oder „groups“ bei einer Folie für alle weglassen." },
-    "filterEmptied": { "says": "Nach dieser Änderung bleibt im Filter „{name}“ nichts, was man lernen könnte.", "do": "Etwas darin nennen oder auch den Filter entfernen." }
+    "filterEmptied": { "says": "Nach dieser Änderung bleibt im Filter „{name}“ nichts, was man lernen könnte.", "do": "Etwas darin nennen oder auch den Filter entfernen." },
+    "storyStep": { "says": "In dieser Geschichte gibt es keinen Schritt „{name}“.", "do": "Nenne einen Schritt der Geschichte, oder null, wo sie endet." },
+    "storyResult": { "says": "Der Schritt „{name}“ kann nie mit „{is}“ ausgehen.", "do": "Nach einer Frage ist es right, wrong oder partial, nach einer Wahl der Name einer ihrer Möglichkeiten." },
+    "storyEndless": { "says": "Von hier kommt die Geschichte nie zu Ende: {list}.", "do": "Führe einen dieser Schritte zu einem Schritt „end“ oder setze sein „next“ auf null." },
+    "storyAsks": { "says": "Die Geschichte „{name}“ fragt noch, was dieser Import löscht: {list}.", "do": "Lass die Geschichte im selben Import etwas anderes fragen, oder behalte die Frage." },
+    "storyNoTower": { "says": "Die Geschichte fragt nach Türmen, die es in dieser Welt nicht gibt: {list}.", "do": "Hole zuerst diese Türme herein: die frühere Welt übernehmen oder sie importieren. Ihre kurzen Namen bleiben." },
+    "mediaMissing": { "says": "Die Geschichte hat kein Medium „{name}“.", "do": "Nenne eines aus „media“ oder schreibe den Pfad der Datei im ZIP, etwa „media/stimme.mp3“." },
+    "mediaKind": { "says": "„{name}“ ist von der Art {mime}, das passt nicht zu „{field}“.", "do": "„audio“ und „music“ nehmen einen Ton, „video“ einen Film, „image“ ein Bild." },
+    "mediaTooBig": { "says": "Die Datei „{name}“ ist größer als {mb} MB.", "do": "Mach sie kleiner oder teile sie auf mehrere Schritte auf." },
+    "syncFile": { "says": "„{name}“ lässt sich nicht als WebVTT lesen (Zeile {line}).", "do": "Die erste Zeile heißt WEBVTT, danach Zeiten wie 00:00:01.000 --> 00:00:02.500 und darunter die Worte." },
+    "storyIdle": { "says": "Ein Schritt der Art {type} hat kein „{field}“; es wurde weggelassen.", "do": "Sieh nach, ob der „type“ stimmt." },
+    "storyValue": { "says": "Nach dem Wert „{name}“ wird gefragt, aber nichts in der Geschichte setzt ihn.", "do": "Setze ihn mit „set“ oder „add“ in einem Schritt oder einer Möglichkeit. Bis dahin gilt eine Zahl als 0." },
+    "storyNoAlt": { "says": "Das Bild von „{name}“ hat keine Beschreibung.", "do": "Schreibe in „alt“, was zu sehen ist, für alle, die es nicht sehen." },
+    "storyUnreachable": { "says": "Zu diesen Schritten kommt niemand: {list}.", "do": "Führe einen Schritt oder eine Möglichkeit dorthin, oder entferne sie." },
+    "storyTwice": { "says": "„{name}“ stellt dieselbe Frage wie „{first}“ davor.", "do": "Nimm für den zweiten Versuch eine andere, leichtere Frage derselben Gruppe." },
+    "storyLoose": { "says": "Die Geschichte „{name}“ gehört zu keiner Region, keinem Turm und keiner Gruppe.", "do": "Nenne eine in „regions“, „towers“ oder „groups“; dort begegnet man ihr. Bis dahin steht sie nur in der Liste aller Geschichten." },
+    "storyBoth": { "says": "Die Geschichte setzt dasselbe voraus, was sie einführt: {list}.", "do": "Lass es nur dort stehen, wohin es gehört." },
+    "storyLeft": { "says": "Aus der Wissensbasis ließ sich nicht alles von „{name}“ übernehmen ({count}): {list}.", "do": "Die Geschichte geht an diesen Stellen weiter. Sieh sie dir nach dem Import an." },
+    "syncSilent": { "says": "„{name}“ hat Worte mit Zeiten, aber keinen Ton.", "do": "Nenne den Ton in „audio“." },
+    "syncMatch": { "says": "Im Text von „{name}“ finden sich diese gesprochenen Worte nicht: {list}.", "do": "Die Worte in „sync“ müssen im Text stehen, in derselben Reihenfolge. Was fehlt, wird nicht hervorgehoben." },
+    "syncOrder": { "says": "Die Zeiten von „{name}“ sind nicht der Reihe nach oder liegen hinter dem Ende des Tons.", "do": "Jeder Abschnitt beginnt nach dem vorigen. Zeiten sind Sekunden der Tondatei." },
+    "mediaWaits": { "says": "„{name}“ wartet noch auf Dateien ({count}): {list}.", "do": "Die Geschichte geht auch ohne sie und bleibt dort still. Importiere sie noch einmal als ZIP mit diesen Dateien, wenn sie fertig sind." },
+    "mediaIdle": { "says": "Kein Schritt von „{name}“ nutzt diese Medien: {list}.", "do": "Nenne sie in einem Schritt oder nimm sie mit „remove“ heraus." },
+    "mediaUnused": { "says": "Dateien im ZIP, die kein Dokument nennt ({count}): {list}.", "do": "Sie werden nicht gespeichert. Schreibe ihren Pfad in einen Schritt, in „media“ oder in „image“ einer Folie." }
   },
   "act": { "new": "Neu", "changed": "Geändert", "deleted": "Gelöscht", "renamed": "Umbenannt", "moved": "Verschoben" },
   "kind": {
     "picture": "Bild",
     "world": "Welt", "shelf": "Regal", "region": "Region", "tower": "Turm", "group": "Gruppe", "question": "Frage", "entrance": "Eingang", "bridge": "Brücke", "slide": "Folie",
-    "filter": "Filter"
+    "filter": "Filter",
+    "story": "Geschichte", "step": "Schritt", "medium": "Medium"
   },
   "field": {
     "says": "Sätze",
@@ -185,11 +217,17 @@
     "theTowers": "Türme",
     "theGroups": "Gruppen",
     "theQuestions": "Fragen",
-    "except": "was ausgenommen ist"
+    "except": "was ausgenommen ist",
+    "storySays": "worum es geht", "storyNeeds": "was man vorher können sollte", "introduces": "was sie einführt", "start": "erster Schritt",
+    "pause": "Pause zwischen Schritten", "type": "Art des Schritts", "speaker": "wer spricht", "alt": "Beschreibung des Bildes", "audio": "Ton",
+    "music": "Musik", "video": "Film", "piece": "Abschnitt des Tons", "sync": "Worte und Zeiten", "rest": "Ort zum Aufhören",
+    "asked": "Frage, die er stellt", "predict": "nur eine Vermutung", "options": "Wege zur Wahl", "once": "jeder Weg nur einmal", "when": "Bedingung",
+    "values": "Werte", "ways": "wohin er führt", "file": "die Datei"
   },
   "count": {
     "towers": "Türme: {count}", "groups": "Gruppen: {count}", "questions": "Fragen: {count}", "entrances": "Eingänge: {count}", "slides": "Folien: {count}", "bridges": "Brücken: {count}",
-    "regions": "Regionen: {count}"
+    "regions": "Regionen: {count}",
+    "steps": "Schritte: {count}", "media": "Medien: {count}"
   },
   "change": {
     "line": "{act}: {thing}{more}", "removes": "entfernt: {what} ({list})", "name": "{kind} {name}", "titled": "{kind} {name} („{title}“)", "within": "in {within}", "from": "vorher in {from}", "was": "vorher „{from}“", "world": "der Welt selbst",
@@ -232,7 +270,16 @@
     "subject": { "title": "Das Fach", "says": "Sein Titel wird einmal gesagt und gilt für alle Filter dieses Lehrplans und Fachs. Ein Text allein ist sein Name." },
     "except": { "title": "Was ausgenommen ist", "says": "Ausnahmen von dem, was der Filter nennt, in denselben vier Listen." },
     "removeInFilter": { "title": "Aus einem Filter herausnehmen", "says": "Was der Filter weder nennen noch ausnehmen soll. Die Sache selbst bleibt in der Welt." },
-    "removeInFilters": { "title": "Filter entfernen", "says": "Namen der Filter, die gehen sollen. Türme, Antworten und Siege bleiben." }
+    "removeInFilters": { "title": "Filter entfernen", "says": "Namen der Filter, die gehen sollen. Türme, Antworten und Siege bleiben." },
+    "storyDocument": { "title": "ORBIS — GESCHICHTEN (JSON)", "says": "Eine Geschichte steht neben den Türmen und gehört zu Regionen, Türmen oder Gruppen. Sie erzählt mit Folien, Gesprächen, Fragen und Wahlen; Wege trennen sich und kommen wieder zusammen. Mehrere Geschichten in einem Dokument sind möglich, und eine Geschichte darf Schritt für Schritt kommen: Was du nicht nennst, bleibt. Töne und Bilder kommen in einem ZIP mit den Dokumenten." },
+    "story": { "title": "Eine Geschichte", "says": "„needs“ und „introduces“ sagen es nur dem Lernenden; sie sperren nichts. Fragen einer Geschichte sind Fragen eines Turms: Ihre Antworten zählen für Wissen und Wiederholen wie alle anderen, gewinnen den Turm aber nicht im Augenblick der Geschichte. Eine Wahl wird nie bewertet." },
+    "storyNeeds": { "title": "Was man vorher können sollte", "says": "Türme und Gruppen. Vor der Geschichte mit dem Weg dorthin gezeigt." },
+    "storyIntroduces": { "title": "Was die Geschichte einführt", "says": "Türme und Gruppen. Nach der Geschichte werden sie als Nächstes angeboten." },
+    "medium": { "title": "Ein Ton, Film oder Bild", "says": "Nur nötig für einen Titel, eine Länge oder eine Datei, die später kommt. Sonst genügt der Pfad direkt im Schritt." },
+    "step": { "title": "Ein Schritt", "says": "Arten: „show“ eine Folie, „line“ etwas Gesagtes, „question“ eine Frage eines Turms, „choice“ Wege zur Wahl, „condition“ eine Verzweigung, die niemand sieht, „set“ Werte, „end“. Ohne „type“ folgt sie aus den Feldern. Fehlt „next“ bei einem neuen Schritt, führt er zum nächsten im Dokument. Zwei Wege kommen wieder zusammen, indem sie zum selben Schritt führen. Mit Ton geht eine Folie von selbst weiter; eine Frage oder Wahl wartet immer." },
+    "option": { "title": "Ein Weg einer Wahl", "says": "Er ist nicht richtig oder falsch. Ohne „name“ bekommt er einen aus seinem Text." },
+    "removeInStory": { "title": "Aus einer Geschichte entfernen", "says": "Namen von Schritten und Medien, die gehen sollen." },
+    "removeInStories": { "title": "Geschichten entfernen", "says": "Namen von Geschichten, die gehen sollen. Ihre Fragen bleiben in den Türmen, Antworten bei den Lernenden." }
   },
   "format": {
     "common": {
@@ -263,7 +310,7 @@
     "slide": { "text": "der Text mit den üblichen Zeichen: **fett**, Listen, $Formeln$, [[Wort|lex:term]] für einen Eintrag eines Regals", "drawing": "eine Zeichnung als JSON; null nimmt sie weg", "image": "die Beschreibung ihres Bildes; null nimmt das Bild weg", "groups": "die Gruppen, die sie erklärt; sie wird dann nur gezeigt, solange eine davon an ist. Weggelassen: für alle", "picture": "wovon die Sätze sprechen: der Name eines Bildes des Turms oder {\"board\": { … }}; null nimmt es weg", "says": "die Sätze einer erzählten Folie; einen eigenen „text“ hat sie dann nicht, die App macht ihn daraus; null nimmt sie weg" },
     "saying": { "text": "der Satz mit den üblichen Zeichen; so kurz, dass man ihn liest, während man ein Bild ansieht", "show": "was mit diesem Satz erscheint; bis dahin ist es nicht da", "hide": "was verschwindet", "back": "was zurücktritt und bleibt", "highlight": "wovon dieser Satz spricht", "above": "der Satz steht im Bild: true bis zum Ende der Folie, oder für wie viele Sätze" },
     "picture": { "board": "die Tafel: form, items, links" },
-    "image": { "alt": "was zu sehen ist, für alle, die es nicht sehen" },
+    "image": { "alt": "was zu sehen ist, für alle, die es nicht sehen", "package": "der Pfad seiner Datei im ZIP, etwa „media/eisbahn.png“" },
     "entrance": { "title": "wie dieser Weg heißt; null nimmt den Titel weg", "needs": "die Türme, die man können muss, um hier hereinzukommen; [] am Boden", "slides": "Folien nur für diesen Weg" },
     "group": { "title": "was jemand kann oder weiß: „Nennt das Gesetz“ (bei einer neuen Gruppe nötig)" },
     "question": {
@@ -283,14 +330,24 @@
     "subject": { "title": "was man liest, etwa „Mathematik“" },
     "except": { "regions": "ganze Regionen", "towers": "ganze Türme", "groups": "einzelne Gruppen, „turm/gruppe“", "questions": "einzelne Fragen, „turm/frage“" },
     "removeInFilter": { "regions": "Namen von Regionen", "towers": "Namen von Türmen", "groups": "Gruppen, „turm/gruppe“", "questions": "Fragen, „turm/frage“" },
-    "removeInFilters": { "filters": "Namen von Filtern" }
+    "removeInFilters": { "filters": "Namen von Filtern" },
+    "storyDocument": { "stories": "die Geschichten, jede mit einem „name“", "remove": "zu entfernende Geschichten" },
+    "removeInStories": { "stories": "Namen von Geschichten" },
+    "removeInStory": { "steps": "Namen von Schritten", "media": "Namen von Medien" },
+    "storyNeeds": { "towers": "Namen von Türmen", "groups": "Gruppen, geschrieben „turm/gruppe“" },
+    "storyIntroduces": { "towers": "Namen von Türmen", "groups": "Gruppen, geschrieben „turm/gruppe“" },
+    "story": { "title": "was der Lernende liest (nötig bei einer neuen Geschichte)", "says": "ein, zwei Sätze: worum es geht", "regions": "Regionen, zu denen sie gehört", "towers": "Türme, zu denen sie gehört", "groups": "Fragengruppen, zu denen sie gehört, geschrieben „turm/gruppe“", "needs": "was man vorher können sollte", "introduces": "was die Geschichte einführt", "minutes": "wie lange sie dauert, in Minuten", "start": "der erste Schritt; fehlt er: der erste der Liste", "pause": "Sekunden Stille, bevor von selbst weitergeblättert wird, wo nicht gleich eine Stimme folgt (0 bis 10; fehlt es: 1)", "media": "Töne, Filme und Bilder mit einem Namen", "steps": "die Schritte", "remove": "zu entfernende Schritte und Medien" },
+    "medium": { "title": "ein Titel für den Autor", "mime": "seine Art, etwa „audio/mpeg“; fehlt sie: nach der Endung des Pfads", "duration": "seine Länge in Sekunden", "package": "sein Pfad im ZIP" },
+    "option": { "text": "was man wählen kann", "to": "der Schritt, zu dem er führt; null beendet die Geschichte", "when": "nur angeboten, wenn das gilt: eine Bedingung oder eine Liste, die ganz gelten muss", "set": "Werte, die dieser Weg setzt, etwa {\"lampe\": true}", "add": "Zahlen, die er dazuzählt, etwa {\"mut\": 1}" },
+    "step": { "type": "show, line, question, choice, condition, set oder end", "title": "eine Überschrift", "text": "die Worte, mit der üblichen Auszeichnung; vor einer Frage oder Wahl: was zu ihr hinführt", "speaker": "wer spricht; steht über den Worten", "drawing": "eine Zeichnung als JSON, wie auf einer Folie", "image": "ein Bild: ein Name aus „media“ oder ein Pfad im ZIP", "alt": "was auf dem Bild zu sehen ist", "audio": "die Stimme dieses Schritts, je eine Datei, etwa „media/01.mp3“", "piece": "nur dieser Abschnitt des Tons, in Sekunden: [12.5, 18]", "sync": "welche Worte wann gesprochen werden, um sie hervorzuheben: [{\"t\": [0, 2.4], \"text\": \"…\"}]", "syncFile": "dasselbe als WebVTT-Datei im ZIP", "music": "Musik ab hier, leiser unter einer Stimme; null beendet sie", "video": "ein Film", "rest": "ein guter Ort zum Aufhören, mit seinem Namen; die Geschichte wartet hier", "question": "eine Frage eines Turms, geschrieben „turm/frage“", "predict": "true: nur eine Vermutung, die Antwort zählt nicht", "options": "die Wege einer Wahl", "once": "true: Ein gegangener Weg ist danach durchgestrichen", "when": "die Bedingung einer Verzweigung: eine oder eine Liste, die ganz gelten muss", "yes": "wohin es geht, wenn das gilt", "no": "wohin es geht, wenn nicht", "set": "zu setzende Werte", "add": "dazuzuzählende Zahlen", "next": "der nächste Schritt; null beendet die Geschichte", "right": "nach einer richtigen Antwort; fehlt es: „next“", "wrong": "nach einer falschen; fehlt es: „next“", "partial": "nach einer teilweise richtigen; fehlt es: wie nach einer falschen" }
   },
   "sample": {
     "world": "Eine kleine Welt",
     "region": "Eine Region mit zwei Türmen",
     "tower": "Ein vollständiger Turm",
     "addition": "Ergänzungen zu einer Basis",
-    "filter": "Eine Klasse und ein Zusatz"
+    "filter": "Eine Klasse und ein Zusatz",
+    "story": "Eine Geschichte mit zwei Fragen und einer Wahl"
   },
   "info": { "filterHolds": "„{name}“ enthält {towers} Türme mit {minutes} Minuten. Nach Regionen, mit Minuten: {list}.", "filterSlides": "In „{name}“ stehen diese Folien in Türmen, die nur zum Teil an sind, und nennen keine Gruppen; darum sieht sie jeder ({count} Türme): {list}.", "filterJoined": "Von selbst neu in „{name}“, weil er die Region oder den Turm als Ganzes nennt ({count}): {list}.", "filterNone": "In gar keinem Filter ({count}, ganze Türme: {towers}): {list}. Das ist kein Fehler; wer nichts wählt, sieht es." }
 }

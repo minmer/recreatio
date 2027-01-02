@@ -20,7 +20,9 @@ public static partial class AiOrbisTools
 
     public sealed record OrbisRegionChecks(string Region, int Towers, int ErrorCount, IReadOnlyList<AiMcpTools.CheckGroupInfo> Errors, int WarningCount, IReadOnlyList<AiMcpTools.CheckGroupInfo> Warnings);
     public sealed record OrbisChecksResult(string CollectionId, string Collection, string? Handle, bool SnapshotCurrent, IReadOnlyList<OrbisRegionChecks> Regions,
-        [property: Description("How many regions with towers there are.")] int Total, int Offset, int? NextOffset, string Note);
+        [property: Description("How many regions with towers there are.")] int Total, int Offset, int? NextOffset, string Note,
+        [property: Description("On the last page of the whole world: each story with what the check says; only stories about which it says something.")] IReadOnlyList<OrbisStoryChecks>? Stories = null);
+    public sealed record OrbisStoryChecks(string Story, int ErrorCount, IReadOnlyList<AiMcpTools.CheckGroupInfo> Errors, int WarningCount, IReadOnlyList<AiMcpTools.CheckGroupInfo> Warnings);
 
     /// <summary>At most so many characters of towers are checked in one call; a bigger region is checked alone.</summary>
     private const int CheckSize = 2_000_000;
@@ -79,6 +81,13 @@ public static partial class AiOrbisTools
         return read;
     }
 
+    /// <summary>The story as its document writes it, out of its own piece; <c>null</c>: not in the snapshot.</summary>
+    private static async Task<JsonNode?> StoryAsync(AiAccess.Snapshot layer, JsonElement index, CancellationToken ct)
+    {
+        using var doc = layer.LoadPiece is null ? null : await layer.LoadPiece(Str(index, "piece") ?? "", ct);
+        return doc is not null && doc.RootElement.TryGetProperty("story", out var story) ? JsonNode.Parse(story.GetRawText()) : null;
+    }
+
     [McpServerTool(Name = AiMcpExtra.OrbisNames, Title = "Names of an Orbis world", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("All towers of an Orbis world, compact: name, title, region and what they need — to plan new towers, to choose names nobody has yet and to write needs that exist. In pages (limit 1–4000, default 1000); go on with nextOffset until it is null. The content of towers: get_orbis.")]
     public static async Task<OrbisNames> GetOrbisNames(
@@ -109,7 +118,7 @@ public static partial class AiOrbisTools
     }
 
     [McpServerTool(Name = AiMcpExtra.OrbisChecks, Title = "What is open in an Orbis world", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("What the import check says about an Orbis world as it is stored: for each region its errors and warnings, the same words as check_import, equal ones grouped with examples. Without region the whole world, in pages of regions (nextOffset). Read it before you improve a world and again after the import. Orbis keeps no comments of learners on its questions, so there are none here.")]
+    [Description("What the import check says about an Orbis world as it is stored: for each region, and for each story, its errors and warnings, the same words as check_import, equal ones grouped with examples. Without region the whole world, in pages of regions (nextOffset). Read it before you improve a world and again after the import. Orbis keeps no comments of learners on its questions, so there are none here.")]
     public static async Task<OrbisChecksResult> GetOrbisChecks(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Collection id, handle or name; empty when there is only one Orbis collection.")] string? collection = null,
@@ -149,8 +158,21 @@ public static partial class AiOrbisTools
             var found = AiMcpTools.CheckResultOf(outcome.Json, null, null, null, outcome.Milliseconds);
             told.Add(new(Str(r, "name") ?? "", here.Count, found.ErrorCount, found.Errors, found.WarningCount, found.Warnings));
         }
+        List<OrbisStoryChecks>? stories = null;
+        if (only is null && offset + told.Count >= regions.Count)
+            foreach (var s in List(layer.Orbis, "stories"))
+            {
+                if (await StoryAsync(layer, s, ct) is not JsonNode story) continue;
+                var doc = Head(layer.Orbis, StoryFormat);
+                doc["stories"] = new JsonArray(story);
+                ImportCheck.Outcome outcome;
+                try { outcome = await ImportCheck.RunAsync("orbis-story", doc.ToJsonString(), null, language, ct, orbisJson: around); }
+                catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }
+                var found = AiMcpTools.CheckResultOf(outcome.Json, null, null, null, outcome.Milliseconds);
+                if (found.ErrorCount + found.WarningCount > 0) (stories ??= []).Add(new(Str(s, "name") ?? "", found.ErrorCount, found.Errors, found.WarningCount, found.Warnings));
+            }
         var note = (layer.Current ? "" : "This snapshot is older than the last change. ") + (unread > 0 ? $"{unread} tower(s) could not be checked: their content is not in the snapshot yet." : "");
-        return new(Ids.ToText(layer.LibraryId), layer.Name, Str(layer.Orbis, "handle"), layer.Current, told, regions.Count, offset, offset + told.Count < regions.Count ? offset + told.Count : null, note.Trim());
+        return new(Ids.ToText(layer.LibraryId), layer.Name, Str(layer.Orbis, "handle"), layer.Current, told, regions.Count, offset, offset + told.Count < regions.Count ? offset + told.Count : null, note.Trim(), stories);
     }
 
     /// <summary>The head every document of this layer has: format, version, part, collection, state.</summary>

@@ -12,12 +12,15 @@ import { mergeRegion, partsOf } from '../world/stack';
 import type { Building } from '../world/uses';
 import { Apply } from './apply';
 import { Changes, type Act, type PlanChange } from './changes';
+import { fromCourse, tellsStories, type FromCourse } from './cogitaStory';
 import { Contents } from './contents';
 import { reviewFilters, type Reviewed } from './filterCheck';
 import { shortList } from './filters';
 import { Report, type ImportError, type ImportInfo, type ImportWarning } from './findings';
 import type { DocKind } from './formats';
-import { recogniseAll } from './recognise';
+import { Model } from './model';
+import { Names } from './names';
+import { recogniseAll, type Recognised } from './recognise';
 import { readDocument, type Doc } from './shape';
 import { changedSince, type Since } from './since';
 import { hiddenFrom, Unread, type PlanState } from './state';
@@ -52,12 +55,25 @@ export interface PlanOptions {
   readonly alone?: boolean;
   /** Titles of worlds the caller knows, by short name: to say which world a wrong "collection" means. */
   readonly titles?: Readonly<Record<string, string>>;
+  /** The sounds and pictures of a ZIP, by their path in it. */
+  readonly media?: ReadonlyMap<string, Blob>;
 }
 
 /** `documents`: each a text or read JSON; a list inside one counts as several. All of them together are ONE import. */
 export async function plan(documents: readonly unknown[], state: PlanState, options: PlanOptions = {}): Promise<Plan> {
-  const known = documents.flatMap((d) => recogniseAll(d));
+  const given = documents.flatMap((d) => recogniseAll(d)), known: Recognised[] = [], courses: { readonly doc: number; readonly from: FromCourse }[] = [];
+  /* Stories of a knowledge base are taken over on the way. */
+  for (const k of given) {
+    if (!('fault' in k) || options.alone === true || !tellsStories(k.value)) { known.push(k); continue; }
+    const from = await fromCourse(k.value, state.own.world.data.handle, new Names(new Model(state)));
+    courses.push({ doc: known.length, from });
+    known.push(...from.documents.flatMap((d) => recogniseAll(d)));
+  }
   const report = new Report(known.map((k) => k.value));
+  for (const { doc, from } of courses) {
+    if (from.towers.length > 0) report.error(doc, '', 'storyNoTower', { list: shortList(from.towers) });
+    if (from.left.length > 0) report.warn(doc, '', 'storyLeft', { name: from.left[0]!.story, count: from.left.length, list: shortList(from.left.map((l) => l.what)) });
+  }
   const docs: { readonly doc: number; readonly d: Doc }[] = [];
   const { handle, title: ownTitle, language } = state.own.world.data;
   /* Which world is open and which is meant, by title where one is known. */
@@ -89,10 +105,11 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
   if (docs.length === 0 || report.errors.some((e) => e.path === 'collection')) return done({});
 
   try {
-    const a = new Apply(state, docs, report, unseen);
+    const a = new Apply(state, docs, report, unseen, options.media);
     await a.run();
     await new Contents(a).run();
     await a.filters.run(docs);
+    await a.stories.run(docs);
     minutesOf(a);
     const above = await findUsers(a);
     const changes = new Changes(a);
@@ -116,7 +133,7 @@ export async function plan(documents: readonly unknown[], state: PlanState, opti
     if (gone > 0) report.warn(0, '', 'oldProblems', { count: gone });
     const { write: entries, remove, files } = written;
     return done({
-      changes: changes.list, above, since, titles, gone: { regions: a.targets.filter((x) => x.what === 'region').map((x) => x.id), towers: a.targets.filter((x) => x.what === 'tower').map((x) => x.id) }, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files }
+      changes: changes.list, above, since, titles, gone: { regions: a.targets.filter((x) => x.what === 'region').map((x) => x.id), towers: a.targets.filter((x) => x.what === 'tower').map((x) => x.id) }, change: report.errors.length > 0 || unseen !== null ? null : { what: whatOf(changes.list), write: entries, ...(remove.length === 0 ? {} : { remove }), files, ...(a.media.sent.size === 0 ? {} : { media: a.media.sent }) }
     });
   } catch (e) {
     if (!(e instanceof Unread)) throw e;
@@ -153,7 +170,7 @@ export async function confirmBase(state: PlanState): Promise<Plan> {
 function whatOf(changes: readonly PlanChange[]): string {
   const count = (act: Act): number => changes.filter((c) => c.act === act).length;
   const acts = (['new', 'changed', 'renamed', 'moved', 'deleted'] as const).filter((x) => count(x) > 0).map((x) => `${t(`orbisImport.act.${x}`)}: ${count(x)}`).join(', ');
-  const names = [...new Set(changes.filter((c) => c.kind === 'region' || c.kind === 'tower' || c.kind === 'filter' || c.kind === 'world').map((c) => c.name).concat(changes.map((c) => c.within).filter((w) => w !== '')))];
+  const names = [...new Set(changes.filter((c) => c.kind === 'region' || c.kind === 'tower' || c.kind === 'filter' || c.kind === 'story' || c.kind === 'world').map((c) => c.name).concat(changes.map((c) => c.within).filter((w) => w !== '')))];
   return t('orbisImport.what', { names: names.slice(0, 3).join(', ') + (names.length > 3 ? ' …' : ''), acts });
 }
 
@@ -204,11 +221,12 @@ async function earlier(state: PlanState, docs: readonly { readonly doc: number; 
     if (!by.has(d.state)) by.set(d.state, changedSince(state, d.state));
     const since = await by.get(d.state)!;
     out.set(doc, since);
-    const list = [...since.regions.values(), ...since.towers.values(), ...since.filters.values()];
+    const list = [...since.regions.values(), ...since.towers.values(), ...since.filters.values(), ...since.stories.values()];
     if (since.complete && list.length === 0 && !since.world) continue;
     report.warn(doc, 'state', since.complete ? 'changedSince' : 'changedSincePartly', { state: d.state, now, count: list.length, list: list.slice(0, 20).join(', ') + (list.length > 20 ? ' …' : '') || '—' });
     for (const [id, said] of a.towers) if (said.doc === doc && since.towers.has(id as TowerId)) report.warn(doc, said.d.at, 'changedHere', { name: said.d.name });
     for (const [id, said] of a.filters.said) if (said.doc === doc && since.filters.has(id)) report.warn(doc, said.d.at, 'changedHere', { name: said.d.name });
+    for (const [id, said] of a.stories.said) if (said.doc === doc && since.stories.has(id)) report.warn(doc, said.d.at, 'changedHere', { name: said.d.name });
   }
   return out;
 }

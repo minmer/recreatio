@@ -18,7 +18,7 @@ import { showUpper } from '../place/aside';
 import { changedBelow, firmOf } from './firm';
 import { rings } from './rings';
 import type {
-  From, Layers, OpenLayer, OverRegion, Problem, RegionContent, RegionFiles, World, WorldFilter, WorldRegion, WorldTower, WorldTowerContent
+  From, Layers, OpenLayer, OverRegion, Problem, RegionContent, RegionFiles, World, WorldFilter, WorldRegion, WorldStory, WorldTower, WorldTowerContent
 } from './world';
 
 type Open<T> = { -readonly [K in keyof T]: T[K] };
@@ -64,9 +64,11 @@ export function mergeWorld(layers: Layers): World {
   }
   const opened = done[done.length - 1];
   return {
-    id: opened?.id ?? '', title: opened?.world.title ?? '', language: opened?.world.language ?? '', layers: done, firm, regions, top, towers, above, problems, elsewhere, filters: done.flatMap(filtersOf)
+    id: opened?.id ?? '', title: opened?.world.title ?? '', language: opened?.world.language ?? '', layers: done, firm, regions, top, towers, above, problems, elsewhere, filters: done.flatMap(filtersOf), stories: done.flatMap(storiesOf)
   };
 }
+
+export const storiesOf = (layer: Pick<OpenLayer, 'id' | 'stories'>): WorldStory[] => (layer.stories ?? []).map(({ id, entry }) => ({ ...entry, id, layer: layer.id }));
 
 /** A filter names what it wants; what is not there any more, `core/filters.ts` passes over. */
 export const filtersOf = (layer: Pick<OpenLayer, 'id' | 'filters'>): WorldFilter[] => (layer.filters ?? []).map(({ id, entry }) => {

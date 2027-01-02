@@ -63,7 +63,7 @@ check('every place has its words', await (async () => {
 })(), []);
 
 const samples = {
-  'orbis-world': { format: 'recreatio/orbis-world' }, 'orbis-region': { format: 'recreatio/orbis-region' }, 'orbis-tower': { format: 'recreatio/orbis-tower' }, 'orbis-filter': { format: 'recreatio/orbis-filter' },
+  'orbis-world': { format: 'recreatio/orbis-world' }, 'orbis-region': { format: 'recreatio/orbis-region' }, 'orbis-tower': { format: 'recreatio/orbis-tower' }, 'orbis-filter': { format: 'recreatio/orbis-filter' }, 'orbis-story': { format: 'recreatio/orbis-story' },
   'knowledge-base': { format: 'recreatio.cogita.course' }, 'learn-progress': { format: 'recreatio/learn-progress' }, page: { format: 'recreatio/page' }, area: { format: 'recreatio/area' },
   community: { format: 'recreatio/community' }, addresses: { format: 'recreatio/addresses' }, library: { format: 'recreatio/library' }, 'source-text': { format: 'recreatio/source-text' },
   quotes: { format: 'recreatio/quotes' }, rights: { format: 'recreatio/rights' }, liturgy: { format: 'recreatio/liturgy' }, scriptorium: { format: 'recreatio/scriptorium' }, 'work-template': { format: 'recreatio/work-template' },
@@ -74,7 +74,7 @@ const samples = {
 };
 check('each is recognised', Object.entries(samples).filter(([id, doc]) => M.detect(doc).id !== id).map(([id, doc]) => `${id} → ${M.detect(doc).id}`), []);
 check('a work with its text', M.detect({ format: 'recreatio/source-text', work: { title: 'x' } }).id, 'work-with-text');
-check('Orbis is taken in here', ['orbis-world', 'orbis-region', 'orbis-tower', 'orbis-filter'].map((id) => M.PLACES[id].way), ['orbis', 'orbis', 'orbis', 'orbis']);
+check('Orbis is taken in here', ['orbis-world', 'orbis-region', 'orbis-tower', 'orbis-filter', 'orbis-story'].map((id) => M.PLACES[id].way), ['orbis', 'orbis', 'orbis', 'orbis', 'orbis']);
 check('persons, the home view and areas are imported on the page', ['persons', 'workspace-view', 'area'].map((id) => M.PLACES[id].way), ['here', 'here', 'here']);
 check('where the others go', ['knowledge-base', 'library', 'liturgy', 'scriptorium'].map((id) => M.PLACES[id].inside('X')), [
   '#/workspace/cogita/lexicon/X/json', '#/workspace/cogita/bibliotheca/X/json', '#/workspace/cogita/bibliotheca/X/import', '#/workspace/cogita/scriptorium/X/json']);

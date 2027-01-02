@@ -1,11 +1,11 @@
 /* i18n-ignore-file: the content of a small world, as an author would write it; English like the guide. */
 /**
- * ORBIS IMPORT — ONE SMALL COMPLETE WORLD in the four formats: for the import page, the format list and the guide. World, region and tower together
- * are one import without an error, with one warning (the Lexicon has to be chosen); the filters come on top. `app-orbis-import-check.mjs` runs them.
+ * ORBIS IMPORT — ONE SMALL COMPLETE WORLD in the five formats: for the import page, the format list and the guide. World, region and tower together
+ * are one import without an error, with one warning (the Lexicon has to be chosen); the filters and the story come on top. `app-orbis-import-check.mjs` runs them.
  */
 
 import { NO_LIBRARY } from '../content/content';
-import { FILTER_FORMAT, ORBIS_PART, ORBIS_VERSION, REGION_FORMAT, TOWER_FORMAT, WORLD_FORMAT } from './formats';
+import { FILTER_FORMAT, ORBIS_PART, ORBIS_VERSION, REGION_FORMAT, STORY_FORMAT, TOWER_FORMAT, WORLD_FORMAT } from './formats';
 
 const head = (format: string): Record<string, unknown> => ({ format, version: ORBIS_VERSION, part: ORBIS_PART, collection: 'motion' });
 
@@ -110,6 +110,42 @@ export const exampleFilters = (): Record<string, unknown> => ({
     { name: 'physics-8', title: 'Physics, class 8', for: 'Class 8.', curriculum: 'pl-2017', subject: 'physics', class: 8, since: 2017, regions: ['newton'] },
     { name: 'on-ice', title: 'On ice', for: 'Everybody who likes skating and hockey.', regions: ['newton'], except: { groups: ['inertia/law'] } }
   ]
+});
+
+/**
+ * A story over two towers: slides with a voice each, two questions with what happens after a right and a wrong answer, a choice with a way that only
+ * leads back, and everything together again at the end. The sounds lie in the ZIP under `media/`; without them it is read.
+ */
+export const exampleStory = (): Record<string, unknown> => ({
+  ...head(STORY_FORMAT),
+  stories: [{
+    name: 'night-rink', title: 'Night at the rink', says: 'Lena’s puck will not stop where it should. Her grandfather knows why.', minutes: 4,
+    regions: ['newton'], towers: ['inertia'], needs: { towers: ['friction'] }, introduces: { towers: ['inertia'] }, start: 'rink', pause: 1,
+    media: [
+      { name: 'rink-noise', title: 'The rink at night', package: 'media/rink.mp3', duration: 90 },
+      { name: 'rink-picture', package: 'media/rink.png' }
+    ],
+    steps: [
+      { name: 'rink', title: 'After closing time', text: 'The rink is empty. The ice has just been smoothed.', audio: 'media/01-rink.mp3', sync: [{ t: [0, 1.4], text: 'The rink is empty.' }, { t: [1.4, 3.2], text: 'The ice has just been smoothed.' }], music: 'rink-noise', image: 'rink-picture', alt: 'An empty ice rink at night, one lamp above the goal.' },
+      { name: 'lena', text: '**Lena:** I only touched the puck. Why does it not stop?', audio: 'media/02-lena.mp3' },
+      { name: 'ask-probe', question: 'inertia/no-force', text: '**Grandfather:** First think of something without any ice at all.', audio: 'media/03-grandfather.mp3', right: 'yes', wrong: 'no' },
+      { name: 'yes', text: '**Grandfather:** Exactly. Nothing has to push it on.', next: 'what-now' },
+      { name: 'no', text: '**Grandfather:** What should slow it down out there? There is nothing that rubs.', next: 'what-now' },
+      {
+        name: 'what-now', type: 'choice', text: '**Lena:** And how do I get it to stop?', once: true,
+        options: [
+          { name: 'wait', text: 'Just wait', to: 'waiting', add: { patience: 1 } },
+          { name: 'rough', text: 'Roughen the ice', to: 'guess', set: { rough: true } }
+        ]
+      },
+      { name: 'waiting', text: 'They wait. The puck glides to the boards, bounces back and glides on.', next: 'what-now' },
+      { name: 'guess', question: 'friction/sledge', text: '**Grandfather:** Then tell me first which way the rough snow acts.' },
+      { name: 'patient', type: 'condition', when: { value: 'patience', atLeast: 1 }, yes: 'long-night', no: 'end-slide' },
+      { name: 'long-night', text: '**Lena:** So waiting was no help at all.' },
+      { name: 'end-slide', text: 'Lena scratches the ice with her skate. The puck runs into the rough patch, becomes slower and lies still.', music: null, rest: 'The puck lies still' },
+      { name: 'end', type: 'end' }
+    ]
+  }]
 });
 
 /** One layer above it: an own tower beside those of the base, and one more entrance to a tower of the base. */

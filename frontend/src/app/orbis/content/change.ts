@@ -18,6 +18,8 @@ export interface Change {
   readonly remove?: readonly string[];
   /** Name → JSON text, named in `write` with `newFile(name)`. A text that is stored already is not written again. */
   readonly files?: ReadonlyMap<string, string>;
+  /** Sounds, films and pictures by the id under which the change names them already. They are stored as they are. */
+  readonly media?: ReadonlyMap<string, Blob>;
   /** Files that must stay although no entry names them. */
   readonly keep?: readonly string[];
   /** Save although this browser does not see everything of the layer (`Layer.whole`). No file is removed then. */

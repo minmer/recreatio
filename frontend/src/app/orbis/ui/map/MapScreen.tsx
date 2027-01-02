@@ -245,6 +245,7 @@ export function MapScreen({ session, linked, open, mirror, again }: MapScreenPro
               label={t('orbisMap.head.more')}
               items={[
                 { label: t('orbisMap.head.tree'), onSelect: () => open('tree') },
+                (session.stories?.list.length ?? 0) > 0 && { label: t('orbisStory.name'), onSelect: () => open('stories') },
                 session.writes && { label: t('orbisMap.head.author'), onSelect: () => open('author') },
                 keeping !== null && { label: t('orbisVisit.keep'), onSelect: keeping.keep },
                 { label: t('orbisSpacing.menu'), onSelect: () => setIntervals(true) },

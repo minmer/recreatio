@@ -34,12 +34,14 @@ try {
       }
     ]
   };
-  const { layer } = await importInto([start('motion-id', 'motion')], [M.exampleWorld(), M.exampleRegion(), M.exampleTower(), more]);
+  const sounds = new Map(['media/rink.mp3', 'media/rink.png', 'media/01-rink.mp3', 'media/02-lena.mp3', 'media/03-grandfather.mp3'].map((path, i) => [path, new Blob([new Uint8Array(9).fill(i)])]));
+  const { layer } = await importInto([start('motion-id', 'motion')], [M.exampleWorld(), M.exampleRegion(), M.exampleTower(), more, M.exampleStory()], undefined, sounds);
   const state = stateOf([layer]);
   const built = await M.buildOrbis(state);
   /* The entries of the made-up service have random ids, and the order of the regions follows them: here the order of their making. */
   const byId = (a, b) => Number(a.id.split(':')[1]) - Number(b.id.split(':')[1]);
   built.doc.regions.sort(byId); built.doc.towers.sort(byId); built.doc.world.regions?.sort((a, b) => a.name.localeCompare(b.name)); built.pieces.sort((a, b) => a.hash.localeCompare(b.hash));
+  for (const s of built.doc.stories) s.id = s.name;
   const pieces = new Map(built.pieces.map((p) => [p.hash, p.json]));
   const { doc } = built;
 
@@ -58,6 +60,13 @@ try {
   check('a region in pages, each page by itself or both as a list: nothing changes', [(await M.plan([halves[0]], state)).empty, (await M.plan([halves[1]], state)).empty, (await M.plan([halves], state)).empty], [true, true, true]);
   check('check_import takes the list', (await M.checkImport('orbis-region', halves)).ok);
 
+  const { piece, print, ...said } = doc.stories[0];
+  check('a story in the index: what it belongs to, needs, introduces and asks', [doc.stories.length, said, typeof print], [1, { ...said, name: 'night-rink', regions: ['newton'], towers: ['inertia'], needs: ['friction'], introduces: ['inertia'], questions: ['inertia/no-force', 'friction/sledge'], sound: true, minutes: 4 }, 'string']);
+  const story = { format: 'recreatio/orbis-story', ...doc.head, stories: [JSON.parse(pieces.get(piece)).story] };
+  check('the story as an export writes it', JSON.stringify(story), JSON.stringify(await M.exportStories(state)));
+  check('the story imported again changes nothing', await (async () => { const p = await M.plan([story], state); return [p.errors, p.empty]; })(), [[], true]);
+  check('check_import of the story finds nothing in the stored world', await (async () => { const r = await M.checkImport('orbis-story', story, { orbis: { stored: true, handle: 'motion', language: 'en', regions: names, towers: doc.towers.map((t) => ({ name: t.name, needs: t.needs })) } }); return [r.ok, r.messages]; })(), [true, []]);
+
   /* What the caller knows of the world (`Around`). */
   const around = { stored: false, handle: 'motion', language: 'en', regions: names, towers: doc.towers.map((t) => ({ name: t.name, needs: t.needs })) };
   const ramps = regions[names.indexOf('ramps')];
@@ -70,7 +79,7 @@ try {
   const warned = async (ctx) => (await M.checkImport('orbis-region', picture, ctx)).messages.length;
   check('a picture that is not in the document: said for an import, not for the stored world', [await warned({ orbis: around }) - await warned({ orbis: { ...around, stored: true } })], [1]);
 
-  const text = `${JSON.stringify({ says: 'Made by scripts/app-orbis-mcp-check.mjs --write. Read there and by backend/Api.Tests/OrbisReadChecks.cs. An invented world.', orbis: doc, pieces: built.pieces, regions }, null, 1)}\n`;
+  const text = `${JSON.stringify({ says: 'Made by scripts/app-orbis-mcp-check.mjs --write. Read there and by backend/Api.Tests/OrbisReadChecks.cs. An invented world.', orbis: doc, pieces: built.pieces, regions, story }, null, 1)}\n`;
   if (process.argv.includes('--write')) await writeFile(FIXTURE, text);
   check('fixtures/orbis-mcp.json is this world', (await readFile(FIXTURE, 'utf8').catch(() => '')).replace(/\r\n/g, '\n') === text);
 } catch (e) { stopped(e); }

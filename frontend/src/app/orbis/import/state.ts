@@ -4,7 +4,7 @@
  */
 
 import { NO_LIBRARY } from '../content/content';
-import type { ChunkEntry, FileRef, FilterEntry, ImportEntry, PackFile, ReachFile, RegionEntry, SkeletonFile, WorldEntry } from '../content/content';
+import type { ChunkEntry, FileRef, FilterEntry, ImportEntry, PackFile, ReachFile, RegionEntry, SkeletonFile, StoryEntry, StoryFile, WorldEntry } from '../content/content';
 import type { LayerId, RegionId } from '../core/types';
 import { mergeWorld } from '../world/stack';
 import type { Building, Targets } from '../world/uses';
@@ -20,10 +20,11 @@ export interface OwnIndex {
   readonly chunks: ReadonlyMap<string, Kept<ChunkEntry>>;
   /** By entry id, in the order of their making. */
   readonly filters: ReadonlyMap<string, Kept<FilterEntry>>;
+  readonly stories: ReadonlyMap<string, Kept<StoryEntry>>;
   /** The newest first. */
   readonly imports: readonly Kept<ImportEntry>[];
 }
-export interface Files { readonly pack: PackFile; readonly reach: ReachFile; readonly skeleton: SkeletonFile; readonly before: { readonly before: ImportEntry['before'] } }
+export interface Files { readonly pack: PackFile; readonly reach: ReachFile; readonly skeleton: SkeletonFile; readonly story: StoryFile; readonly before: { readonly before: ImportEntry['before'] } }
 
 export interface PlanState {
   /** The opened layer on top of everything beneath it. */
@@ -45,7 +46,7 @@ export function emptyState(handle: string, language = 'en', library: LayerId = '
   const data: WorldEntry = { v: 1, handle, title: '', language, audience: '', viewpoint: '', shelves: [], state: 0, next: { tower: 1, region: 1, inner: 1 } };
   return {
     world: mergeWorld([{ id: library, world: data, regions: [], chunks: [], skeleton: {} }]),
-    own: { world: { id: 'world', data }, regions: new Map(), chunks: new Map(), filters: new Map(), imports: [] },
+    own: { world: { id: 'world', data }, regions: new Map(), chunks: new Map(), filters: new Map(), stories: new Map(), imports: [] },
     file: () => Promise.reject(new Error('Orbis: an empty world has no files.')), above: () => Promise.resolve([]),
     ...(readByAll === undefined ? {} : { readByAll })
   };

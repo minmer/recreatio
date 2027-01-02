@@ -1,0 +1,42 @@
+{
+  "name": "Stories",
+  "none": "No stories here yet.",
+  "gone": "This story is not in the world any more.",
+  "more": {
+    "one": "{count} more story",
+    "other": "{count} more stories"
+  },
+  "minutes": {
+    "one": "about {count} minute",
+    "other": "about {count} minutes"
+  },
+  "questions": {
+    "one": "{count} question",
+    "other": "{count} questions"
+  },
+  "sound": "with sound",
+  "is": {
+    "open": "begun",
+    "done": "told to the end"
+  },
+  "leave": "To the beginning",
+  "begin": "Begin",
+  "goOn": "Go on",
+  "again": "Tell it again",
+  "fresh": "From the beginning",
+  "needs": "Good to know first",
+  "needsSays": "Nothing is locked: you can begin all the same.",
+  "introduces": "Leads on to: {list}",
+  "over": "The story is told.",
+  "nextTowers": "What you can learn now",
+  "progress": "How far the story is",
+  "choose": "What happens next?",
+  "tried": "already chosen",
+  "rest": "A good place to stop: {name}",
+  "predict": "Just guess: this is not counted.",
+  "noQuestion": "The question that stood here cannot be shown. The story goes on without it.",
+  "turns": {
+    "one": "on in {count} s",
+    "other": "on in {count} s"
+  }
+}

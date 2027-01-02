@@ -22,7 +22,7 @@ in [DECISIONS.md](DECISIONS.md); what is done in [STATUS.md](STATUS.md). What wa
 ```
 frontend/src/app/orbis/
   core/            pure: the rules (types, ids, curves, correctness, covers, graph, knowing, wins, choose, tree)
-  content/         pure: what is stored (content.ts), one tower/region read tolerant, names ↔ ids, slides that are told (says.ts)
+  content/         pure: what is stored (content.ts), one tower/region read tolerant, names ↔ ids, slides that are told (says.ts), walking a story (story.ts)
   world/           pure: the stack of layers merged into what a learner sees (stack.ts), problems of a stack
   place/           pure: land for regions, places for towers
   import/          pure: formats (json tree), plan (document + present state → new state, changes, faults), export, transfer
@@ -43,6 +43,9 @@ A collection of kind `orbis` (`app.library.kind`, 0167) is one **layer**. Types:
 - **Content = sealed files** (`library_file`): gzipped JSON, sealed exactly as every file of the store is today
   (`aad('library','file',id,'library_file',1)`), written once under a new id. Three sorts: **skeleton** of a chunk (up to 4,000
   towers), **pack** (up to 100 towers with slides, questions, bridges), **reach** (computed covers of a region).
+- **A story** is one entry `orbis-story` (what the lists need: title, where it belongs, needs, introduces, minutes, its questions, its media) and one file with its steps.
+  Its sounds and pictures are files of the same store, named in the entry and sealed like all others (`store/media.ts`); one with the same SHA-256 is not sent again. They are loaded when the
+  story is opened, each just before its step. A program from before the stories does not know the entry kind: it learns as before and saves nothing (D118).
 - **Saving:** plan → write new files → save the entries in one step → drop files nobody names any more. If the save is refused, the
   new files are dropped and nothing has changed. Files that the last three imports still need for taking them back stay.
 - An unchanged file is recognised by the SHA-256 of its text in the index entry and is not written again.
@@ -119,6 +122,10 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
 - **Computed and kept on the device** (sealed copy): per tower one value and three dates; per group nine numbers and three dates;
   for every answered question its direct groups, mistakes and reach, so that a later answer elsewhere can be computed without loading
   its region again.
+- **Where one stands in a story** lies in the learner's document (`store/learnerDoc.ts`, `stories`): the way, as pairs of step and exit, the second in the sound, and how often it was told to the end.
+  Values, visited steps and the step one stands on follow from the way (`content/story.ts`, `again`), so a changed story goes on at the last place that still fits. On the device it stands at once; to the
+  service it goes bundled and when one leaves. An answer given in a story is an ordinary answer with `place.story`; choices and guesses are none. `run/stories.ts` is what the screens ask.
+  A program from before the stories drops `stories` from the document when it writes it; the next change on a device that still has it brings it back.
 - **Which part of the world concerns one** ([FILTERS-DESIGN.md](FILTERS-DESIGN.md), D95 to D106). An author's filters are entries `orbis-filter`; the learner's
   choice lies in their document and beside the answers (`store/choice.ts`, list `scope`). `core/filters.ts` computes from the skeleton alone what is there,
   came along or waits; `run/sieve.ts` passes it to questions, repetition, tree and map; `core/parts.ts` judges wins over a part. `run/chosen.ts` tells any
@@ -156,18 +163,23 @@ gives the same result.
 
 ## 8. Formats
 
-`recreatio/orbis-world`, `recreatio/orbis-region`, `recreatio/orbis-tower`, `recreatio/orbis-filter`. Shared head: `format`, `version`, `part`, `collection`,
+`recreatio/orbis-world`, `recreatio/orbis-region`, `recreatio/orbis-tower`, `recreatio/orbis-filter`, `recreatio/orbis-story`. Shared head: `format`, `version`, `part`, `collection`,
 `state`. A slide that is told (`content/says.ts`, checked by `import/told.ts`, its face `ui/learn/ToldFace.tsx`) keeps its words in `says`; its `text` is made from them (D108). What stands in its picture at a sentence is computed by the drawing of the boards (`pages/motion/scene/scheme/standing.ts`), never here. JSON uses names, never numbers: tower `inertia`, group `inertia/law`, in another layer `physics:inertia/law`. Shares and
 losses are percent in JSON, 0 to 1 inside. Fields that are not named stay; deleting stands under `remove`. Computed values never appear.
 
 One source for description, example, guide, MCP list and `check_import`, as for every other format (`core/jsonTree.ts`,
 `scripts/import-formats.mjs`, `importCheck/registry.ts`).
 
+**Stories:** `import/stories.ts` lays them onto the stored ones, `storyCheck.ts` judges them, `media.ts` takes the files beside the documents, `zip.ts` packs and unpacks a world,
+`cogitaStory.ts` turns a story of a knowledge base into one of Orbis. The player is `ui/story/` (`StoryPage`, `StoryRows` for the lists on the map, at regions and towers; `useStorySound` over the
+sound of the earlier stories, `cogita/story/`), the author's reading view `ui/author/StoryRead.tsx`. Addresses: `stories`, `story/<id>`, `author/stories`, `author/story/<id>`.
+
 ## 9. Checks
 
 `app-orbis-core-check` (rules), `-curves-check` (2,000 random groups), `-import-check`, `-told-check` (slides that are told; pictures and measures: `scripts/orbis-told-look.mjs`), `-stack-check`, `-place-check`,
 `-store-check` (seals, all or nothing, with a service made up in memory), `-session-check` (a learner from opening to closing, several
 devices), `-open-check` (a visit, signing in during it, personal links, closed worlds, the keys of a class), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
+`-story-check` (format, partial updates, ZIP there and back, a course of a knowledge base), `-story-learn-check` (answers, repetition, resuming, two devices), `-story-play-check` (the real pages in a headless browser: a ZIP imported, told with sound, left and resumed, exported and imported again),
 `-filters-check` (random worlds and choices against a slow calculation of its own), `-filter-import-check`, `-choice-check` (four learners, two devices, an older
 app, a year of answers against the app from before the filters, a link and a visitor), `scripts/orbis-choice-look.mjs` (the real app),
 and `Api.Tests` for the service. Browser drives run only against LocalDB.

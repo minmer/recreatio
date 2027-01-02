@@ -26,7 +26,7 @@ export function readAnswer(raw: unknown): StoredAnswer | null {
   if (place === null) return null;
   return {
     id: text(raw.id), question: text(raw.question), at: raw.at, right: share(raw.right),
-    ...(text(raw.key) === '' ? {} : { key: text(raw.key).slice(0, KEY_MAX) }), place: { way: place.way, ...(text(place.at) === '' ? {} : { at: text(place.at) }) }
+    ...(text(raw.key) === '' ? {} : { key: text(raw.key).slice(0, KEY_MAX) }), place: { way: place.way, ...(text(place.at) === '' ? {} : { at: text(place.at) }), ...(text(place.story) === '' ? {} : { story: text(place.story) }) }
   };
 }
 

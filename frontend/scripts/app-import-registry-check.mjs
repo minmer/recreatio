@@ -125,6 +125,7 @@ try {
     'orbis-region': sample(m.ORBIS_JSON.region),
     'orbis-tower': sample(m.ORBIS_JSON.tower),
     'orbis-filter': sample(m.ORBIS_JSON.filter),
+    'orbis-story': sample(m.ORBIS_JSON.story),
     /* 2026-12-25 (order „Circles”) — the made-up set with four circles. */
     'collection-set': await template('library/collection-set-example.json')
   };

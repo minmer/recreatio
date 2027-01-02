@@ -82,7 +82,7 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
   const rowsOf = (r: Region): SkeletonRow[] => r.towers.flatMap((t) => model.rows.get(t) ?? []);
   const regionOf = new Map<RegionEntry, Region>();
   const layer: OpenLayer = {
-    id: L, world: data, chunks: top.chunks, ...(filters.now.size === 0 ? {} : { filters: filters.entries }),
+    id: L, world: data, chunks: top.chunks, ...(filters.now.size === 0 ? {} : { filters: filters.entries }), ...(a.stories.now.size === 0 ? {} : { stories: a.stories.entries }),
     regions: [...model.regions.values()].map((r) => { const e = entryOf(r); regionOf.set(e, r); return e; }),
     skeleton: Object.fromEntries([...model.regions.values()].map((r) => [r.id, changed.has(r.id) || top.skeleton[r.id] === undefined ? rowsOf(r) : top.skeleton[r.id]!]))
   };
@@ -175,9 +175,10 @@ export async function write(a: Apply, changedTowers: ReadonlySet<TowerId>, reord
     const entry: RegionEntry = { ...rest, ...(reach === undefined ? {} : { reach }), uses: derived.uses.get(r.id) ?? rest.uses };
     if (r.entry === null || stable(entry) !== stable(r.entry.data)) out.push({ kind: REGION_KIND, ...(r.entry === null ? {} : { id: r.entry.id }), data: entry });
   }
-  const its = filters.written();
+  const its = filters.written(), told = a.stories.written();
+  for (const [name, text] of told.files) files.set(name, text);
   return {
-    write: [...out, ...its.write], remove: [...remove, ...its.remove], files, derived,
+    write: [...out, ...its.write, ...told.write], remove: [...remove, ...its.remove, ...told.remove], files, derived,
     /* Made anew only if there are any: their lists have changed since. */
     world: filters.now.size === 0 ? world : { ...world, filters: [...world.filters.filter((f) => f.layer !== L), ...filtersOf({ id: L, filters: filters.entries })] },
     open, uses: function* (region) { yield* derived.uses.get(region) ?? []; for (const { entry } of partsOf(world, region)) yield* entry.uses; }

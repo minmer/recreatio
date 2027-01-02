@@ -29,12 +29,14 @@ import { howLong, untilSaved, type Progress } from './saveProgress';
 import { Loading } from '../ui/Loading';
 import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
 import {
-  keepWorld, NEW, openWorld, othersOf, planForNew, planInto, rememberedWorld, rememberWorld, saidBy, saveChange, suggestWorld, summaryOf, undo, type Said, type WorldChoice
+  keepWorld, NEW, openWorld, othersOf, planForNew, planInto, rememberedWorld, rememberWorld, saidBy, saveChange, suggestWorld, summaryOf, undo, type Along, type Said, type WorldChoice
 } from './orbisFlow';
 import { Problem } from './parts';
 
 export interface OrbisImportProps {
   readonly texts: readonly string[];
+  /** What came with them in a ZIP. */
+  readonly along?: Along | undefined;
   /** The world the person came from. */
   readonly preset?: string | null;
   /** The world was changed (saved or taken back). */
@@ -66,7 +68,7 @@ export default function OrbisImport(props: OrbisImportProps) {
 
 type Done = { readonly layer: Layer; readonly made: boolean; readonly takenBack: boolean; /** What the import brought or changed, by name. */ readonly names: readonly string[] };
 
-function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next, openWorldPage }: OrbisImportProps & { readonly me: Me }) {
+function Flow({ me, texts, along, preset = null, onChanged, onImported, onUndone, next, openWorldPage }: OrbisImportProps & { readonly me: Me }) {
   const t = useT();
   const said = useMemo<Said>(() => saidBy(texts), [texts]);
   const [worlds, setWorlds] = useState<readonly WorldChoice[] | null>(null);
@@ -141,18 +143,18 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       if (choice === NEW) {
         const under = underId === '' ? null : await openWorld(me.ring, underId);
         if (under !== null && 'fault' in under) { if (alive) setTrouble(under.fault); return; }
-        const made = await planForNew(texts, said, inOpen, under?.stack ?? null);
+        const made = await planForNew(texts, said, inOpen, under?.stack ?? null, along?.media);
         if (alive) setPlan(made);
         return;
       }
       const opened = await openWorld(me.ring, choice);
       if ('fault' in opened) { if (alive) setTrouble(opened.fault); return; }
-      const made = await planInto(texts, opened.stack, othersOf(me.ring, worlds.map((w) => w.id), choice), Object.fromEntries(worlds.map((w) => [w.handle, w.title])));
+      const made = await planInto(texts, opened.stack, othersOf(me.ring, worlds.map((w) => w.id), choice), Object.fromEntries(worlds.map((w) => [w.handle, w.title])), along?.media);
       if (alive) { planned.current = opened.stack; setPlan(made); }
     })().catch((e: unknown) => { if (alive) setTrouble(e instanceof Error ? e.message : String(e)); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a finished import is not planned again
-  }, [choice, texts, said, worlds, me.ring, tick, choice === NEW && inOpen, underId]);
+  }, [choice, texts, along, said, worlds, me.ring, tick, choice === NEW && inOpen, underId]);
 
   const writable = areas.filter((a) => (a.myLevel === 'write' || a.myLevel === 'admin') && a.heldEpochs > 0);
   const personal = areas.find((a) => a.personal === true);
@@ -197,10 +199,10 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
       const stack = made ? await reopen() : planned.current;
       if (stack === null) throw new Error(t('importPage.orbis.worldsFailed'));
       const titles = Object.fromEntries(worlds.map((x) => [x.handle, x.title]));
-      const now = made ? await planInto(texts, stack, others, titles) : plan;
+      const now = made ? await planInto(texts, stack, others, titles, along?.media) : plan;
       const target = stack;
       if (now.change === null) { if (made) await deleteLibrary(id); setPlan(now); setWork(WORK_READY); return; }
-      const result = await saveChange(target, now.change, { reopen, plan: (s) => planInto(texts, s, others, titles) }, untilSaved(setSaving));
+      const result = await saveChange(target, now.change, { reopen, plan: (s) => planInto(texts, s, others, titles, along?.media) }, untilSaved(setSaving));
       if (result.kind === 'saved') {
         rememberWorld(said.handle, id);
         setDone({ layer: result.layer, made, takenBack: false, names: now.changes.filter((c) => c.act !== 'deleted').map((c) => c.name) });
@@ -310,6 +312,8 @@ function Flow({ me, texts, preset = null, onChanged, onImported, onUndone, next,
           <button type="button" className="wk-btn wk-btn-line imp-tap" onClick={() => { setTrouble(null); setWork(WORK_READY); setTick((n) => n + 1); }}>{t('importPage.again')}</button>
         </>
       )}
+      {(along?.refused.length ?? 0) > 0 && <p className="wk-error" role="alert">{t('importPage.orbis.drawingRefused', { list: along!.refused.join(', ') })}</p>}
+      {(along?.cleaned.length ?? 0) > 0 && <p className="wk-note">{t('importPage.orbis.drawingCleaned', { list: along!.cleaned.join(', ') })}</p>}
       {plan !== null && <Preview plan={plan} documents={texts.length} nameOf={nameOfLayer} />}
       {/* Nothing to save is no dead end in a sequence. */}
       {nothing && next !== undefined && <button type="button" className="wk-btn imp-main" onClick={next.run} data-imp-next="">{next.label}</button>}

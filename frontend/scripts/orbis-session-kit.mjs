@@ -9,6 +9,7 @@ await useLocale('en');
 import { build } from 'esbuild';
 import { randomUUID } from 'node:crypto';
 import { setMaxListeners } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -83,9 +84,12 @@ export { epochAad } from '${app}areas/area';
 export { holderOfKeptSeat, seatHere } from '${app}cogita/holders';
 ${(globalThis.__orbisKitMore ?? ((_app) => ''))(app)}
 `);
+/* Every tab is the whole program once more, and Node never lets go of a module: the texts, most of it, are there once for all of them. */
+globalThis.__texts = (path) => { const had = texts.get(path); if (had !== undefined) return had; const now = JSON.parse(readFileSync(path, 'utf8')); texts.set(path, now); return now; };
+const texts = new Map();
 const real = (path) => path.replace(/\?real$/, '');
 const bundle = (from, to, other) => build({
-  entryPoints: [from], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, to),
+  entryPoints: [from], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, to), minifyWhitespace: true,
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: API }) },
   loader: { '.css': 'empty' }, jsx: 'automatic', logLevel: 'error',
   /* An older program lies in a folder without packages of its own. */
@@ -93,6 +97,7 @@ const bundle = (from, to, other) => build({
   plugins: [{ name: 'stubs', setup(b) {
     b.onResolve({ filter: /\?real$/ }, (a) => ({ path: real(a.path) }));
     b.onResolve({ filter: /[\\/](idb|linkKeep)$/ }, (a) => ({ path: join(workspace, `${other}${/(\w+)$/.exec(a.path)[1]}.ts`) }));
+    b.onLoad({ filter: /\.json$/ }, (a) => ({ contents: `module.exports = globalThis.__texts(${JSON.stringify(a.path)});`, loader: 'js' }));
   } }]
 });
 await bundle(entry, 'entry.mjs', '');
@@ -255,7 +260,7 @@ globalThis.fetch = async (input, init = {}) => {
 
 /* -- People ---------------------------------------------------------------------------------------------------------- */
 export const T = await tab('tools');
-const roleKeys = { anna: new Uint8Array(32).fill(1) };
+export const roleKeys = { anna: new Uint8Array(32).fill(1) };
 export const HOME = newArea({ read: ['anna'], write: ['anna'], personal: 'anna' });
 export const PUBLIC = newArea({ read: ['anna'], write: ['anna'], open: true });
 {

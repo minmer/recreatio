@@ -1,0 +1,50 @@
+{
+  "name": "Opowieści",
+  "none": "Nie ma tu jeszcze opowieści.",
+  "gone": "Tej opowieści nie ma już w tym świecie.",
+  "more": {
+    "one": "jeszcze {count} opowieść",
+    "few": "jeszcze {count} opowieści",
+    "many": "jeszcze {count} opowieści",
+    "other": "jeszcze {count} opowieści"
+  },
+  "minutes": {
+    "one": "około {count} minuty",
+    "few": "około {count} minut",
+    "many": "około {count} minut",
+    "other": "około {count} minut"
+  },
+  "questions": {
+    "one": "{count} pytanie",
+    "few": "{count} pytania",
+    "many": "{count} pytań",
+    "other": "{count} pytania"
+  },
+  "sound": "z dźwiękiem",
+  "is": {
+    "open": "zaczęta",
+    "done": "opowiedziana do końca"
+  },
+  "leave": "Do początku",
+  "begin": "Zacznij",
+  "goOn": "Dalej",
+  "again": "Opowiedz jeszcze raz",
+  "fresh": "Od początku",
+  "needs": "Warto najpierw znać",
+  "needsSays": "Nic nie jest zamknięte: możesz zacząć mimo to.",
+  "introduces": "Prowadzi dalej do: {list}",
+  "over": "Opowieść się skończyła.",
+  "nextTowers": "Czego możesz się teraz uczyć",
+  "progress": "Jak daleko jest opowieść",
+  "choose": "Co dalej?",
+  "tried": "już wybrane",
+  "rest": "Dobre miejsce na przerwę: {name}",
+  "predict": "Po prostu zgaduj: to się nie liczy.",
+  "noQuestion": "Pytania, które tu było, nie da się pokazać. Opowieść idzie dalej bez niego.",
+  "turns": {
+    "one": "dalej za {count} s",
+    "few": "dalej za {count} s",
+    "many": "dalej za {count} s",
+    "other": "dalej za {count} s"
+  }
+}

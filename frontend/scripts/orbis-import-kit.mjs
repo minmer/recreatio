@@ -35,10 +35,10 @@ export const fetchSealed = async () => 404;`,
 for (const [name, text] of Object.entries(stubs)) await writeFile(join(workspace, `${name}.js`), text);
 const entry = join(workspace, 'entry.ts');
 await writeFile(entry, [
-  ...['import/plan', 'import/export', 'import/state', 'import/recognise', 'import/findings', 'import/changes', 'import/example', 'import/tree', 'import/guide', 'import/check', 'import/formats', 'import/ownFilter', 'core/filters', 'store/choice', 'store/readFilter', 'store/save', 'store/planState'].map((m) => `export * from '${app}orbis/${m}';`),
+  ...['import/plan', 'import/export', 'import/state', 'import/recognise', 'import/findings', 'import/changes', 'import/example', 'import/tree', 'import/guide', 'import/check', 'import/formats', 'import/ownFilter', 'import/zip', 'import/stories', 'import/cogitaStory', 'store/readStory', 'store/media', 'core/filters', 'store/choice', 'store/readFilter', 'store/save', 'store/planState'].map((m) => `export * from '${app}orbis/${m}';`),
   `export * from '${app}orbis/content/says';`, `export { standsAt } from '${app}pages/motion/scene/scheme/standing';`, `export { layerFrom } from '${app}orbis/store/layer';`, `export { Contents } from '${app}orbis/store/openStack';`, `export { mergeWorld } from '${app}orbis/world/stack';`,
   `export { cardOf } from '${app}orbis/questions/card';`, `export { matchMistake } from '${app}orbis/questions/answerKey';`, `export { checkCard } from '${app}cogita/cards';`,
-  `export { buildOrbis } from '${app}aiAccess/orbisSnapshot';`, `export { lexiconScheme } from '${app}cogita/lexicon/scheme';`, `export { recreatioDrawingCheck } from '${app}importCheck/server';`, `export { samplesOf } from '${app}core/jsonTree';`, `export { tFor } from '${app}core/i18n';`, `export { checkImport } from '${app}importCheck/registry';`
+  `export { buildOrbis } from '${app}aiAccess/orbisSnapshot';`, `export { lexiconScheme } from '${app}cogita/lexicon/scheme';`, `export { recreatioDrawingCheck } from '${app}importCheck/server';`, `export { samplesOf } from '${app}core/jsonTree';`, `export { tFor } from '${app}core/i18n';`, `export { checkImport } from '${app}importCheck/registry';`, `export { stepOf, exitsOf, holds, begin, go, again, optionsOf, musicAt, troubles, toEnd, soon } from '${app}orbis/content/story';`, `export { zipStore } from '${app}phone/zipStore';`, `export { STORY_EXAMPLE } from '${app}cogita/story/storyExample';`
 ].join('\n'));
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: join(workspace, 'entry.mjs'), loader: { '.css': 'empty' }, jsx: 'automatic', logLevel: 'error',
@@ -77,8 +77,8 @@ export const codes = (list) => list.map((f) => f.code);
 export const lines = (p) => p.changes.map((c) => M.changeLine(c));
 export const refused = (p) => p.errors.map((e) => M.findingLine(e));
 /** Import into the top one of the layers; the new top. */
-export const importInto = async (layers, docs, others = async () => []) => {
-  const p = await M.plan(docs, stateOf(layers, others));
+export const importInto = async (layers, docs, others = async () => [], media = undefined) => {
+  const p = await M.plan(docs, stateOf(layers, others), media === undefined ? {} : { media });
   if (p.change === null) throw new Error(`no change: ${p.empty ? 'empty' : refused(p).join('\n')}`);
   const saved = await M.commit(layers.at(-1), p.change);
   if (!saved.ok) throw new Error(`not saved: ${saved.why} ${saved.message}`);

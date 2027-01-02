@@ -32,7 +32,8 @@
     "ai": "Für eine KI",
     "base": "Die Basis hat sich geändert",
     "import": "Importieren",
-    "review": "Prüfprotokoll"
+    "review": "Prüfprotokoll",
+    "stories": "Geschichten"
   },
   "readOnly": "Du darfst diese Welt lesen, aber nicht ändern.",
   "notWhole": "Teile dieser Welt ließen sich nicht lesen. Ändere sie erst, wenn das geht.",
@@ -68,7 +69,11 @@
     "export": "Welt, Region oder Turm als JSON herausnehmen",
     "ai": "Was du kopierst, damit eine KI für diese Welt schreibt",
     "imports": "{count} gemerkt; der letzte lässt sich zurücknehmen",
-    "review": "Was geprüft ist, was wartet, Nachrichten"
+    "review": "Was geprüft ist, was wartet, Nachrichten",
+    "stories": {
+      "one": "{count} Geschichte: lesen und sehen, wohin ihre Wege führen",
+      "other": "{count} Geschichten: lesen und sehen, wohin ihre Wege führen"
+    }
   },
   "more": "Mehr",
   "toMap": "Auf der Karte ansehen",
@@ -130,7 +135,13 @@
     "tower": "Ein Turm",
     "whichTower": "Welcher Turm?",
     "filters": "Die Filter",
-    "filtersName": "alle Filter dieser Welt"
+    "filtersName": "alle Filter dieser Welt",
+    "stories": "Die Geschichten",
+    "storiesName": "alle Geschichten dieser Welt",
+    "zip": "Alles als ein ZIP",
+    "zipping": "Wird gepackt …",
+    "zipSays": "Eine Datei mit der Welt, ihren Türmen, Fragen und Geschichten und allen Tönen und Bildern. Der Import nimmt sie so wieder an.",
+    "zipMissing": "Diese Dateien ließen sich nicht lesen und fehlen im ZIP: {list}"
   },
   "choose": "Wählen …",
   "base": {
@@ -185,5 +196,54 @@
     "done": "Die Welt hat ihren neuen Namen.",
     "listsNot": "Die Welt hat ihren neuen Namen. Die Listen zeigen noch den alten; wähle noch einmal „Umbenennen“.",
     "empty": "Die Welt braucht einen Namen."
+  },
+  "backToStories": "← Geschichten",
+  "zipBroken": "„{name}“ lässt sich nicht als ZIP öffnen.",
+  "zipEmpty": "Darin ist kein JSON-Dokument.",
+  "story": {
+    "none": "Noch keine Geschichten. Sie kommen über den Import, wie die Türme.",
+    "steps": {
+      "one": "{count} Schritt",
+      "other": "{count} Schritte"
+    },
+    "waits": "Wartet auf seine Datei: {path}",
+    "waitsCount": {
+      "one": "{count} Datei fehlt noch. Importiere ein ZIP mit ihr.",
+      "other": "{count} Dateien fehlen noch. Importiere ein ZIP mit ihnen."
+    },
+    "openFile": "„{name}“ öffnen",
+    "belongs": "Gehört zu: {list}",
+    "nothing": "noch nichts",
+    "needs": "Gut vorher zu wissen: {list}",
+    "introduces": "Führt ein: {list}",
+    "gone": {
+      "one": "{count} Turm, den sie nennt, ist weg. Die Geschichte geht daran vorbei.",
+      "other": "{count} Türme, die sie nennt, sind weg. Die Geschichte geht daran vorbei."
+    },
+    "unreachable": "Dorthin kommt niemand: {list}",
+    "endless": "Von hier endet sie nie: {list}",
+    "play": "Als Lernender ansehen",
+    "start": "Anfang",
+    "end": "Ende",
+    "rest": "Ort zum Aufhören: {name}",
+    "sync": "Worte leuchten mit",
+    "asks": "Stellt eine Frage des Turms",
+    "type": {
+      "show": "Folie",
+      "line": "gesprochen",
+      "question": "Frage",
+      "predict": "Vermutung, zählt nicht",
+      "choice": "Wahl, nie bewertet",
+      "condition": "Verzweigung",
+      "set": "merkt sich Werte",
+      "end": "Ende"
+    },
+    "exit": {
+      "right": "richtig",
+      "wrong": "falsch",
+      "partial": "teilweise richtig",
+      "yes": "ja",
+      "no": "nein"
+    }
   }
 }

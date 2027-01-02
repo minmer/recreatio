@@ -1,0 +1,3 @@
+import{t as r}from"./i18n-DDy34H1G.js";import{S as t,s as a}from"./i18n-DozMnP5R.js";import{BOILING_SCENE as l}from"./particlePresets-4VKWDmS_.js";import"./vendor-Za3KE53c.js";(globalThis.__recreatioWords=globalThis.__recreatioWords||[]).push("d08b9ee63a53");function s(){const o=t.filter(i=>i.kind==="substance").map(i=>`${i.id} (${a(i.id)})`).join(", "),e=t.filter(i=>i.kind==="material").map(i=>`${i.id} (${a(i.id)})`).join(", ");return[r("labParticles.ai.format"),r("labParticles.ai.lists",{fluids:o,solids:e})].join(`
+`)}function d(){return[r("labParticles.ai.prompt"),"",s(),"",r("labParticles.ai.example"),JSON.stringify(l,null,2)].join(`
+`)}export{s as particleDescription,d as particlePrompt};
