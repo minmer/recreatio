@@ -299,7 +299,14 @@ const big = makeWorld(M.placeNew, { towers: 420, continents: 3, subs: 5, rich: t
 const ground = M.townWorldOf(bigIndex, 2), country = M.countryOf(ground);
 const at = (c) => (x, y) => c.at(x, y);
 /* Two of its cities, laid where they belong. */
-const towns = ground.cities.slice(0, 2).map((c) => ({ c, plan: M.moved(M.layTown(c.quarters), c.x, c.y) }));
+const towns = ground.cities.slice(0, 2).map((c) => ({ c, plan: M.planFor(M.askFor(ground, c.n, null, 0)) }));
+/** Plots of different cities that lie over each other, and how many stand close across a border. */
+const across = (plans) => {
+  const cells = new Map(), bad = []; let near = 0;
+  for (const [n, plan] of plans) for (const p of plan.plots) { const k = `${Math.floor(p.x / 60)},${Math.floor(p.y / 60)}`; cells.set(k, [...(cells.get(k) ?? []), [n, p]]); }
+  for (const [n, plan] of plans) for (const p of plan.plots) for (let i = -1; i < 2; i += 1) for (let k = -1; k < 2; k += 1) for (const [m, q] of cells.get(`${Math.floor(p.x / 60) + i},${Math.floor(p.y / 60) + k}`) ?? []) if (m > n && Math.hypot(p.x - q.x, p.y - q.y) < 60) { near += 1; const d = depth(M.plotCorners(p), M.plotCorners(q)); if (d > 1) bad.push(`cities ${n} and ${m} by ${f1(d)}`); }
+  return { bad, near };
+};
 
 check('cities: every tower in exactly one, for every level; at most 12 quarters; the same every time', () => {
   const facts = M.levelsOf(big);
@@ -314,11 +321,18 @@ check('cities: every tower in exactly one, for every level; at most 12 quarters;
   return facts.map((f) => `level ${f.level}: ${f.cities}`).join(', ');
 });
 
-check('cities keep room between them, a city has room for its houses, one of them has the town hall', () => {
-  const bad = [];
-  for (const level of [1, 2]) { const w = level === 2 ? ground : M.townWorldOf(bigIndex, level); w.cities.forEach((p) => w.cities.forEach((q) => { if (q.n > p.n && Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r + 60) bad.push(`level ${level}: ${p.id} and ${q.id}`); })); assert.equal(w.cities.filter((c) => c.rank === 2).length, 1); }
-  for (const { c, plan } of towns) for (const p of plan.plots) if (Math.hypot(p.x - c.x, p.y - c.y) > c.r + 30) bad.push(`a plot of ${c.id} lies ${Math.round(Math.hypot(p.x - c.x, p.y - c.y))} out, room for ${c.r}`);
-  none(bad, 'too close');
+check('cities of one land grow together into one: they touch, no house stands on another one over a border, every tower has its house', () => {
+  const said = [];
+  for (const level of [1, 2]) {
+    const w = level === 2 ? ground : M.townWorldOf(bigIndex, level), bad = []; assert.equal(w.cities.filter((c) => c.rank === 2).length, 1);
+    w.cities.forEach((p) => w.cities.forEach((q) => { const d = Math.hypot(p.x - q.x, p.y - q.y); if (q.n > p.n && d < (p.body + q.body) * 0.86) bad.push(`level ${level}: ${p.id} and ${q.id}`); })); none(bad, 'lie in each other');
+    /* From one city one comes to all others without leaving the houses. */
+    const seen = new Set([0]); for (const n of seen) w.cities.forEach((o) => { if (M.touch(w.cities[n], o)) seen.add(o.n); }); assert.equal(seen.size, w.cities.length, `level ${level}: only ${seen.size} of ${w.cities.length} cities hang together`);
+    const plans = new Map(w.cities.map((c) => [c.n, M.planFor(M.askFor(w, c.n, null, 0))])), over = across(plans); none(over.bad, 'plots over each other');
+    for (const c of w.cities) { const plan = plans.get(c.n); assert.equal(plan.at.size, c.houses, `${c.id}: ${plan.at.size} of ${c.houses} houses`); for (const p of plan.plots) if (Math.hypot(p.x - c.x, p.y - c.y) > c.r + 60) bad.push(`a plot of ${c.id} lies ${Math.round(Math.hypot(p.x - c.x, p.y - c.y))} out, room for ${c.r}`); }
+    none(bad, 'too far out'); assert.ok(over.near > 0, 'no neighbours over a border'); said.push(`${w.cities.length} cities, ${over.near} neighbours over a border`);
+  }
+  return said.join('; ');
 });
 
 check('a world that says its level gets it, unless a city would be too large', () => {
@@ -330,6 +344,8 @@ check('a world that says its level gets it, unless a city would be too large', (
 check('the land is the same the second time, however it is asked', () => {
   const again = M.countryOf(ground), c = ground.cities[0], ask = country.near(c.x - 900, c.y - 900, c.x + 900, c.y + 900), one = M.here(), dice = random(5);
   for (let i = 0; i < 400; i += 1) { const x = c.x + (dice() - 0.5) * 1800, y = c.y + (dice() - 0.5) * 1800, h = ask(x, y, one).h; assert.equal(h, country.at(x, y), 'asked for a piece and for a point'); assert.equal(h, again.at(x, y), 'another land the second time'); }
+  /* Out to the islands too, where no city is near. */
+  for (let i = 0; i < 300; i += 1) { const x0 = ground.x + (dice() - 0.5) * (ground.r * 3 + 3000), y0 = ground.y + (dice() - 0.5) * (ground.r * 3 + 3000), piece = country.near(x0, y0, x0 + 300, y0 + 300); for (let k = 0; k < 4; k += 1) { const x = x0 + dice() * 300, y = y0 + dice() * 300; assert.equal(piece(x, y, one).h, country.at(x, y), 'another coast for a piece'); } }
   assert.deepEqual(again.brooks, country.brooks); assert.deepEqual(again.ways, country.ways);
 });
 
@@ -372,8 +388,8 @@ check('trees stand on land, off lanes, markets, roads and brooks', () => {
 check('brooks only run down and through no city; roads only where towers need each other, and through no third city', () => {
   const bad = [];
   country.brooks.forEach((b, k) => b.line.forEach((p, i) => { if (i > 0 && p[2] - b.line[i - 1][2] > 0.6) bad.push(`brook ${k} rises at ${i} by ${(p[2] - b.line[i - 1][2]).toFixed(2)}`); if (ground.cities.some((c) => Math.hypot(c.x - p[0], c.y - p[1]) < c.r)) bad.push(`brook ${k} runs through a city`); }));
-  for (const w of country.ways) { assert.ok(w.needs > 0); if (w.line.some(([x, y]) => ground.cities.some((c) => c.n !== w.a && c.n !== w.b && Math.hypot(c.x - x, c.y - y) < c.r * 0.9))) bad.push(`road ${w.a}-${w.b} runs through a third city`); }
-  none(bad, 'things'); assert.ok(country.brooks.length > 0 && country.ways.length > 0, `${country.brooks.length} brooks, ${country.ways.length} roads`);
+  for (const w of country.ways) { assert.ok(w.needs > 0 || M.touch(ground.cities[w.a], ground.cities[w.b])); if (w.line.some(([x, y]) => ground.cities.some((c) => c.n !== w.a && c.n !== w.b && Math.hypot(c.x - x, c.y - y) < c.r * 0.9))) bad.push(`road ${w.a}-${w.b} runs through a third city`); }
+  none(bad, 'things'); assert.ok(country.ways.length > 0, `${country.brooks.length} brooks, ${country.ways.length} roads`);
   return `${country.brooks.length} brooks, ${country.ways.length} roads, ${country.bridges.length} bridges`;
 });
 
@@ -420,7 +436,7 @@ check('a kept town grows: nobody moves, and everybody new gets a place that is f
     none(bad, 'plots over each other'); const net = new M.Net(c.plan); none([...c.plan.at].filter(([, i]) => net.way(net.near(...door(c.plan.plots[i])), net.middle(c.plan.quarters[c.main] === undefined ? 0 : c.main, 0.3)) === null).map(([id]) => id), 'houses without a way to the market');
     said.push(c.plan.quarters.length);
   }
-  for (const a of town.cities) for (const b of town.cities) if (b.n > a.n && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) assert.fail(`${a.id} and ${b.id} lie in each other`);
+  none(across(plans).bad, 'plots of two cities over each other');
   const city = now.cities.get(first.id); assert.ok(city.plan.quarters.some((q) => q.home !== undefined), 'no suburb'); assert.ok(now.cities.has('w:9002'), 'no new city');
   assert.equal(city.plan.plots.find((p) => p.tower === [...before.keys()][0]).kind, 'shop', 'a house has become another one');
   /* And once more: the text, then one tower more, then some fewer. */

@@ -113,6 +113,8 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
   const colours = useMemo(() => coloursOf(orbisPalette(props.light === 'dark' ? 'dark' : 'light', 13)), [props.light]);
 
   const heightOf = useCallback((x: number, y: number): number => Math.max(0, land.country.at(x, y)), [land]);
+  /** The ground under a plot: asked for every house in sight in every picture, so it is worked out once. */
+  const underOf = useMemo(() => { const known = new WeakMap<object, number>(); return (q: { readonly x: number; readonly y: number }): number => { let h = known.get(q); if (h === undefined) known.set(q, h = heightOf(q.x, q.y)); return h; }; }, [heightOf]);
   const measured = useRef(new Map<string, number>());
   const cityOf = useCallback((id: TowerId): number => { const r = index.world.towers.get(id)?.region; return r === undefined ? -1 : land.world.cityOf.get(r) ?? -1; }, [index, land]);
   const plotOf = useCallback((id: TowerId) => { const town = towns.current.get(cityOf(id)), i = town?.plan.at.get(id); return town === undefined || i === undefined ? null : { town, p: town.plan.plots[i]! }; }, [cityOf]);
@@ -146,15 +148,15 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     const begun = performance.now(), c = cam.current, e = eyeOf(c, view, heightOf);
     eye.current = e;
     /* Which cities are near: their houses are looked at first, and they are planned first. */
-    const near = world.cities.map((o) => ({ n: o.n, off: Math.hypot(o.x - e.ex, o.y - e.ey, e.ez) - o.r, big: bigOf(e, o.x, o.y, o.r) })).sort((a, b) => a.off - b.off);
+    const near = world.cities.map((o) => ({ n: o.n, off: Math.hypot(o.x - e.ex, o.y - e.ey, e.ez) - o.r, to: Math.hypot(o.x - c.x, o.y - c.y) - o.r })).sort((a, b) => a.off - b.off);
     for (const { n } of near) { if (!stale.current.has(n)) continue; stale.current.delete(n); standing(n); if (performance.now() - begun > 5) break; }
-    planner.current?.ask(near.filter((o) => o.big > 22 && !plans.current.has(o.n)).map((o) => o.n));
+    planner.current?.ask(near.filter((o) => e.k / c.dist > PLAN[0] * 0.7 && o.to < c.dist * 1.3 && !plans.current.has(o.n)).map((o) => o.n));
     const alive = motionLevel() === 'full', shown = c.dist < WALKS_TO && e.rise > 0.9 ? walks.current.list : [], clock = alive ? Date.now() / 1000 % 86400 : 0;
     const more = pic.draw(e, alive ? clock % 1000 : 0, shown.map((w) => standAt(w, clock)).map((s) => (alive ? s : { ...s, gone: -1 })), now);
 
     const ctx = at.getContext('2d'); if (ctx === null) return;
     ctx.setTransform(at.width / view.w, 0, 0, at.height / view.h, 0, 0); ctx.clearRect(0, 0, view.w, view.h); ctx.textBaseline = 'middle';
-    const spot = (id: TowerId, high: number): { x: number; y: number; far: number } | null => { const q = plotOf(id); if (q !== null) return project(e, q.p.x, q.p.y, heightOf(q.p.x, q.p.y) + high); const o = world.cities[cityOf(id)]; return o === undefined ? null : project(e, o.x, o.y, heightOf(o.x, o.y) + 20); };
+    const spot = (id: TowerId, high: number): { x: number; y: number; far: number } | null => { const q = plotOf(id); if (q !== null) return project(e, q.p.x, q.p.y, underOf(q.p) + high); const o = world.cities[cityOf(id)]; return o === undefined ? null : project(e, o.x, o.y, heightOf(o.x, o.y) + 20); };
     const taken: { x: number; y: number; w: number; h: number }[] = [{ x: view.w - p.inset.right - 60, y: 0, w: 60, h: 232 }, { x: 0, y: 0, w: Math.min(430, view.w), h: 56 }];
     /* Signs of cities: a name of a land may lie over them. */
     const signs: { x: number; y: number; w: number; h: number }[] = [];
@@ -162,21 +164,20 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     const wide = (text: string, font: Font): number => { const k = `${font}|${text}`; let w = measured.current.get(k); if (w === undefined) { ctx.font = fontOf(font); w = ctx.measureText(text).width; if (measured.current.size > 4000) measured.current.clear(); measured.current.set(k, w); } return w; };
     labels.current = [];
 
-    /* On the flat map: the roads as lines, and a city too small for its plan as a sign that fills with what is known there. */
+    /* On the flat map: the roads as lines, and a small sign for a city where nothing is built yet, or that is the seat of its land. */
     if (e.rise < 1) {
       const s = e.k / c.dist, step = Math.max(1, Math.round(0.28 / s)), ink = props.light === 'dark' ? '#c9c6c0' : '#7c6a58', line = (w: number, colour: string): void => {
         ctx.strokeStyle = colour; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        for (const r of land.country.ways) { ctx.lineWidth = w * (r.needs > 8 ? 1.5 : r.needs > 2 ? 1.15 : 0.85); ctx.beginPath(); r.line.forEach(([x, y], i) => { if (i % step !== 0 && i !== r.line.length - 1) return; const o = project(e, x, y, 0); if (o === null) return; if (i === 0) ctx.moveTo(o.x, o.y); else ctx.lineTo(o.x, o.y); }); if (s < PLAN[0]) for (const [n, k] of [[r.a, 0], [r.b, r.line.length - 1]] as const) { const c0 = world.cities[n]!, a = project(e, r.line[k]![0], r.line[k]![1], 0), b = project(e, c0.x, c0.y, 0); if (a !== null && b !== null) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } ctx.stroke(); }
+        for (const r of land.country.ways) { if (r.needs === 0 || r.line.length < 3) continue; ctx.lineWidth = w * (r.needs > 8 ? 1.5 : r.needs > 2 ? 1.15 : 0.85); ctx.beginPath(); r.line.forEach(([x, y], i) => { if (i % step !== 0 && i !== r.line.length - 1) return; const o = project(e, x, y, 0); if (o === null) return; if (i === 0) ctx.moveTo(o.x, o.y); else ctx.lineTo(o.x, o.y); }); ctx.stroke(); }
       };
       /* Each land and each sign has the strength its size gives it; the town that rises needs neither. */
       const roads = (1 - e.rise) * Math.min(1, 0.35 + s * 4); ctx.globalAlpha = roads * 0.8; line(3.4, props.light === 'dark' ? '#2c2e34' : '#fffaf0'); ctx.globalAlpha = roads * 0.75; line(1.5, ink); ctx.globalAlpha = 1;
       for (const o of world.cities) {
-        const fade = plans.current.has(o.n) ? 1 - Math.min(1, Math.max(0, (s - PLAN[0]) / (PLAN[1] - PLAN[0]))) : 1; if (fade <= 0) continue;
+        const part = known.current.get(o.n) ?? 0, fade = (plans.current.has(o.n) ? 1 - Math.min(1, Math.max(0, (s - PLAN[0]) / (PLAN[1] - PLAN[0]))) : 1) * (o.rank > 0 ? 1 : 1 - Math.min(1, part * 8)); if (fade <= 0) continue;
         const q = project(e, o.x, o.y, 0); if (q === null || q.x < -20 || q.y < -20 || q.x > view.w + 20 || q.y > view.h + 20) continue;
-        const r = Math.min(9, 2.6 + Math.sqrt(o.houses) * 0.3) * (s < 0.03 ? 0.8 : 1), part = known.current.get(o.n) ?? 0; ctx.globalAlpha = fade;
+        const r = o.rank > 1 ? 4 : o.rank > 0 ? 3.2 : 2.4; ctx.globalAlpha = fade;
         ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.2832); ctx.fillStyle = colours.halo; ctx.fill();
-        if (part > 0) { ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.arc(q.x, q.y, r, -1.5708, -1.5708 + 6.2832 * Math.min(1, Math.max(0.06, part))); ctx.closePath(); ctx.fillStyle = '#e0a021'; ctx.fill(); }
-        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.2832); ctx.strokeStyle = colours.ink; ctx.lineWidth = 1.6; ctx.stroke(); if (o.rank > 0) { ctx.beginPath(); ctx.arc(q.x, q.y, r + 3, 0, 6.2832); ctx.lineWidth = o.rank > 1 ? 2 : 1; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, 6.2832); ctx.strokeStyle = colours.ink; ctx.lineWidth = 1.5; ctx.stroke(); if (o.rank > 1) { ctx.beginPath(); ctx.arc(q.x, q.y, r + 3, 0, 6.2832); ctx.stroke(); }
         ctx.globalAlpha = 1; signs.push({ x: q.x - r - 3, y: q.y - r - 3, w: r * 2 + 6, h: r * 2 + 6 });
       }
     }
@@ -227,7 +228,7 @@ export const TownView = forwardRef<MapHandle, TownProps>(function TownView(props
     /* The town hall of the whole world asks what is due today. */
     const seat = world.cities[world.seat], hall = seat === undefined ? undefined : plans.current.get(seat.n)?.quarters[seat.main]?.market;
     if (hall !== undefined && p.due > 0 && c.dist < 1600) { const o = project(e, hall.x, hall.y, heightOf(hall.x, hall.y) + 58), text = t('orbisTown.hall', { count: p.due }), w = wide(text, 'tower') + 22; if (o !== null && room(o.x, o.y, w, 26)) { pill(ctx, o.x - w / 2, o.y - 13, w, 26, colours); ctx.textAlign = 'center'; ctx.font = fontOf('tower'); ctx.fillStyle = colours.ink; ctx.fillText(text, o.x, o.y); labels.current.push({ x: o.x - w / 2, y: o.y - 13, w, h: 26, thing: 'due' }); } }
-    const here = c.dist < SIGNS_TO ? near.filter((o) => o.off < SIGNS_TO).flatMap((o) => { const town = towns.current.get(o.n); return town === undefined ? [] : town.ids.map((id) => ({ id, s: town.states.get(id)! })); }).filter((h) => h.s !== undefined).map((h) => ({ ...h, o: spot(h.id, pic.high(h.id) + (h.s.stage === 'land' ? 3 : 7)) })).filter((h) => h.o !== null && h.o.x > 0 && h.o.y > 0 && h.o.x < view.w && h.o.y < view.h && h.o.far < SIGNS_TO).sort((a, b) => a.o!.far - b.o!.far) : [];
+    const here = c.dist < SIGNS_TO ? near.filter((o) => o.off < SIGNS_TO).slice(0, e.rise < 1 ? 2 : 99).flatMap((o) => { const town = towns.current.get(o.n); return town === undefined ? [] : town.ids.map((id) => ({ id, s: town.states.get(id)! })); }).filter((h) => h.s !== undefined).map((h) => ({ ...h, o: spot(h.id, pic.high(h.id) + (h.s.stage === 'land' ? 3 : 7)) })).filter((h) => h.o !== null && h.o.x > 0 && h.o.y > 0 && h.o.x < view.w && h.o.y < view.h && h.o.far < SIGNS_TO).sort((a, b) => a.o!.far - b.o!.far) : [];
     inView.current = { houses: here.slice(0, 120).map((h) => h.id), regions: said.map((o) => o.id) };
     /* What asks for somebody, by shape and not only by colour. */
     for (const { id, o, s } of here) {

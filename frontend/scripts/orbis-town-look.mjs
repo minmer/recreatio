@@ -122,7 +122,7 @@ try {
     ok('residents are on their way', walkers > 5, String(walkers));
     await named("all.find((b) => b.textContent.includes('Building land'))"); await api.sleep(1300);
     ok('building land opens the panel of its tower', await api.eval("!!document.querySelector('.orb-panel .orb-level') && document.querySelector('.orb-town-told').textContent.includes('begin')"));
-    await show(''); await calm(); await api.sleep(600);
+    await show(''); await press('-'); await press('-'); await api.sleep(700); await calm(); await api.sleep(600);
     await named("all.find((b) => b.textContent.includes('Meadow'))"); await api.sleep(1300);
     ok('a meadow says what is missing', await api.eval("document.querySelector('.orb-panel .orb-needs li') !== null"));
     await close(); await press('0'); await calm(); await api.sleep(600);
@@ -180,6 +180,7 @@ try {
     const list = [
       ['world', DESK, MID, '0.7', false, []], ['world-zero', DESK, MID, '0', false, []], ['world-evening', DESK, MID, '0.7', true, []], ['lands', DESK, MID, '0.7', false, ['+', '+', '+']], ['city', DESK, MID, '0.7', false, ['+', '+', '+', '+', '+', '+']],
       ['large', DESK, BIG, '0.3', false, []], ['large-land', DESK, BIG, '0.3', false, ['in:1', '+']], ['large-cities', DESK, BIG, '0.7', false, ['in:0', '+', '+', 'in:0', '-', '-', '-']], ['large-city', DESK, BIG, '0.7', false, ['in:0', '+', '+', 'in:0']],
+      ['eight', DESK, 'towers=900&lands=8&subs=4&level=1', '0.3', false, []], ['eight-grown', DESK, 'towers=900&lands=8&subs=4&level=1', '1', false, []], ['eight-near', DESK, 'towers=900&lands=8&subs=4&level=1', '1', false, ['+', '+', '+']], ['seam', DESK, 'towers=900&lands=8&subs=4&level=1', '1', false, ['+', '+', '+', '+', '+', '+']],
       ['one', DESK, '', '0.7', false, []], ['one-asis', DESK, '', '', false, []], ['one-zero', DESK, '', '0', false, []], ['lanes', DESK, '', '0.7', false, Array(5).fill('+')], ['one-evening', DESK, '', '1', true, ['+']], ['chosen', DESK, '', '', false, ['go:Meadow']], ['dark', DESK, 'mode=dark', '0.7', false, ['+']], ['world-dark', DESK, 'mode=dark&' + MID, '0.7', false, []], ['rising', DESK, '', '0.7', false, ['-', '-', '+']], ['risen', DESK, MID, '0.7', false, ['in:0', '+']],
       ['phone', PHONE, MID, '0.7', false, []], ['phone-one', PHONE, '', '0.7', false, ['+']], ['phone-chosen', PHONE, '', '', false, ['go:Meadow']]
     ];

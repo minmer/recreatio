@@ -51,8 +51,8 @@ export interface WorldPicture {
 const rgb = (c: Rgb): number[] => [c[0] / 255, c[1] / 255, c[2] / 255];
 /* The families of colour the regions of the earlier world have, held back. */
 const TINTS: readonly Rgb[] = [[92, 160, 80], [206, 172, 96], [96, 156, 150], [180, 184, 80], [196, 158, 120], [84, 160, 128], [212, 164, 104], [132, 166, 84]];
-/* From so many pixels for a unit on a city is the plan of its houses; further away it is a sign. */
-export const PLAN = [0.075, 0.12] as const;
+/* From so many pixels for a unit on a city is the plan of its houses (5 to 7 pixels wide then); further away only the ground built on is shown. */
+export const PLAN = [0.34, 0.48] as const;
 const SINK = 900, CHUNK = 24, STAGES: readonly HouseState['stage'][] = ['won', 'quiet', 'shut', 'begun', 'land', 'meadow'];
 /* The lands of the flat map: eight colours one can tell apart beside each other, all of the same strength. */
 const LANDS: readonly Rgb[] = [[126, 176, 112], [232, 178, 96], [110, 170, 190], [214, 140, 132], [176, 150, 200], [196, 190, 96], [112, 186, 164], [222, 158, 176]];
@@ -101,7 +101,7 @@ export function makeWorldPicture(canvas: HTMLCanvasElement, lost: () => void, ph
   const NEARBY = phone ? 620 : 950, HOUSES = phone ? 230 : 520, TIME = phone ? 6 : 7;
   const U: Record<string, IUniform> = {
     uSun: { value: [0, 1, 0] }, uSunCol: { value: [0.6, 0.6, 0.6] }, uSkyCol: { value: [0.6, 0.6, 0.6] }, uBounce: { value: [0.4, 0.4, 0.4] }, uFogCol: { value: [1, 1, 1] }, uFog: { value: [1e6, 2e6] }, uAir: { value: [1e6, 2e6, 0] },
-    uNight: { value: 0 }, uTime: { value: 0 }, uSand: { value: [0.9, 0.85, 0.7] }, uWater: { value: [0.4, 0.6, 0.8] }, uTrunk: { value: [0.35, 0.26, 0.18] }, uTree: { value: 800 }, uRise: { value: 1 }, uLift: { value: 1 }, uPx: { value: 1 }, uPlan: { value: 1 }, uPaper: { value: [0.96, 0.94, 0.89] }, uInk: { value: [0.3, 0.27, 0.25] }, uAtSea: { value: [0.75, 0.86, 0.92] }
+    uNight: { value: 0 }, uTime: { value: 0 }, uSand: { value: [0.9, 0.85, 0.7] }, uWater: { value: [0.4, 0.6, 0.8] }, uTrunk: { value: [0.35, 0.26, 0.18] }, uTree: { value: 800 }, uRise: { value: 1 }, uLift: { value: 1 }, uPx: { value: 1 }, uPlan: { value: 1 }, uPaper: { value: [0.96, 0.94, 0.89] }, uInk: { value: [0.3, 0.27, 0.25] }, uAtSea: { value: [0.75, 0.86, 0.92] }, uTownC: { value: [0.84, 0.66, 0.54] }
   };
   const grass = new DataTexture(grassTile(phone ? 256 : 512), phone ? 256 : 512, phone ? 256 : 512, RGBAFormat);
   grass.wrapS = RepeatWrapping; grass.wrapT = RepeatWrapping; grass.magFilter = LinearFilter; grass.minFilter = LinearMipmapLinearFilter; grass.generateMipmaps = true; grass.anisotropy = phone ? 1 : 4; grass.needsUpdate = true;
@@ -268,7 +268,7 @@ export function makeWorldPicture(canvas: HTMLCanvasElement, lost: () => void, ph
     /* Work, nearest first. The first picture may take longer: an empty land helps nobody. */
     const until = performance.now() + (fresh ? 260 : TIME); let waits = 0;
     for (let turn = 0; turn < (fresh ? 14 : 1); turn += 1) {
-      const jobs = [...land.pick(camera.position, sight, wider), ...cityJobs(eye)].sort((a, b) => a.rank - b.rank); waits = jobs.length; if (waits === 0) break;
+      const jobs = [...land.pick(camera.position, sight, wider, eye.rise < 1), ...cityJobs(eye)].sort((a, b) => a.rank - b.rank); waits = jobs.length; if (waits === 0) break;
       for (const j of jobs) { j.run(); waits -= 1; if (performance.now() > until) break; }
       if (performance.now() > until) break;
     }
@@ -299,7 +299,7 @@ export function makeWorldPicture(canvas: HTMLCanvasElement, lost: () => void, ph
   return {
     world, town, stand, draw, know: (n, share) => land.know(n, share),
     light(light, hour, night) {
-      U.uPaper!.value = night ? [0.2, 0.21, 0.24] : [0.97, 0.955, 0.915]; U.uInk!.value = night ? [0.78, 0.79, 0.84] : [0.31, 0.27, 0.25]; U.uAtSea!.value = night ? [0.11, 0.14, 0.2] : [0.77, 0.87, 0.92]; paper = new Color().setRGB(...(U.uAtSea!.value as [number, number, number]), 'srgb');
+      U.uPaper!.value = night ? [0.2, 0.21, 0.24] : [0.97, 0.955, 0.915]; U.uInk!.value = night ? [0.78, 0.79, 0.84] : [0.31, 0.27, 0.25]; U.uAtSea!.value = night ? [0.11, 0.14, 0.2] : [0.77, 0.87, 0.92]; U.uTownC!.value = night ? [0.6, 0.44, 0.36] : [0.85, 0.64, 0.51]; paper = new Color().setRGB(...(U.uAtSea!.value as [number, number, number]), 'srgb');
       const h = light === 'day' ? hour : light === 'dark' ? 0 : 16, pal = mapPalette(light === 'day' ? 'day' : light, h), dark = light === 'dark' || h < 5 || h > 21;
       const up = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       const dusk = light === 'day' ? Math.max(up(17, 19.5, h), 1 - up(5.2, 7.6, h)) : light === 'dark' ? 1 : 0, glow = light === 'dark' ? 0 : dusk * (1 - (h < 12 ? 1 - up(4.5, 5.8, h) : up(19.8, 21.3, h)));

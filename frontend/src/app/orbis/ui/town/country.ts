@@ -7,29 +7,28 @@
  */
 
 import { chance, more } from '../../place/shapes';
-import type { City, TownWorld } from './cities';
-import { waves } from './plan';
+import { holdOf, type City, TownWorld } from './cities';
+import { bentAt, waves } from './plan';
 
 const clamp = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const len = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
 /** What the ground is like at a point. */
-export interface Here { h: number; /** How far inside the coast; negative: out in the water. */ shore: number; /** How deep in a wood, 0 to 1. */ wood: number; /** To the nearest city (negative: on its ground), and which. */ town: number; city: number; road: number; /** The point as the borders between the lands see it: they are bent, never straight. */ bx: number; by: number }
+export interface Here { h: number; /** How far inside the coast; negative: out in the water. */ shore: number; /** How deep in a wood, 0 to 1. */ wood: number; /** To the nearest city (negative: on its ground), and which. */ town: number; city: number; road: number }
 export interface Brook { readonly line: readonly (readonly [x: number, y: number, h: number])[]; readonly half: number }
 export interface Way { readonly line: readonly (readonly [number, number])[]; readonly half: number; readonly needs: number; readonly a: number; readonly b: number }
 export interface Bridge { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number; readonly z: number; readonly long: number; readonly half: number }
 /** Asks for points in one piece of land; what lies near it has been looked up once. */
 export type Ask = (x: number, y: number, out: Here) => Here;
 export interface Country {
-  /** `isles`: also the small islands nobody lives on, which are too small to be seen from far off. */
-  near(x0: number, y0: number, x1: number, y1: number, isles?: boolean): Ask;
+  near(x0: number, y0: number, x1: number, y1: number): Ask;
   /** One point at a time. */
   readonly at: (x: number, y: number) => number;
   readonly brooks: readonly Brook[]; readonly ways: readonly Way[]; readonly bridges: readonly Bridge[];
   readonly ground: TownWorld;
 }
-export const here = (): Here => ({ h: 0, shore: 0, wood: 0, town: 0, city: -1, road: 1e6, bx: 0, by: 0 });
+export const here = (): Here => ({ h: 0, shore: 0, wood: 0, town: 0, city: -1, road: 1e6 });
 
 const SIGHT = 2600, CELL = 160;
 
@@ -54,9 +53,12 @@ class Lines {
   }
 }
 
+/** Two cities with a border between them. */
+export const touch = (a: City, b: City): boolean => len(a.x - b.x, a.y - b.y) < holdOf(a.body) + holdOf(b.body) + 20;
+
 export function countryOf(world: TownWorld): Country {
   const { cities } = world, seed = chance(`country:${cities.length === 0 ? '' : cities[0]!.top}`), w = (k: number, size: number) => waves(more(seed, k), size);
-  const warpX = w(1, 420), warpY = w(2, 420), warp2 = w(3, 150), coast = w(4, 900), coast2 = w(5, 310), coast3 = w(6, 92), coast4 = w(7, 31), pass = w(8, 760), wild = w(9, 1250), foldA = w(10, 430), foldB = w(11, 190), foldC = w(12, 74), fine = w(13, 27), big = w(14, 330), mid = w(15, 150), small = w(16, 62), steep = w(17, 380), grove = w(18, 260), grove2 = w(19, 74), isle = w(20, 300), shoreX = w(22, 760), shoreY = w(23, 760), sea = w(24, 2300), moor = w(21, 1900);
+  const warpX = w(1, 420), warpY = w(2, 420), warp2 = w(3, 150), coast = w(4, 900), coast2 = w(5, 310), coast3 = w(6, 92), coast4 = w(7, 31), pass = w(8, 760), wild = w(9, 1250), foldA = w(10, 430), foldB = w(11, 190), foldC = w(12, 74), fine = w(13, 27), big = w(14, 330), mid = w(15, 150), small = w(16, 62), steep = w(17, 380), grove = w(18, 260), grove2 = w(19, 74), wide = world.r, isle = w(20, Math.max(380, wide * 0.3)), shoreX = w(22, Math.max(620, wide * 0.55)), shoreY = w(23, Math.max(620, wide * 0.55)), bay = w(25, Math.max(700, wide * 0.8)), bay2 = w(26, Math.max(420, wide * 0.3)), far = 130 + wide * 0.09, moor = w(21, 1900);
   const most = Math.max(1, ...cities.map((c) => c.high)), tilt = cities.map((c) => { const k = chance(`${c.id}/`), a = k * 2 - 1, b = Math.sqrt(Math.max(0, 1 - a * a)) * (more(k, 1) < 0.35 ? -1 : 1); return [a, b] as const; });
   const parents = cities.map((c) => c.parent ?? c.id);
   const lands = world.around.filter((a) => a.depth === 0).map((a) => ({ x: a.x, y: a.y, r: a.r * 0.7 }));
@@ -75,30 +77,34 @@ export function countryOf(world: TownWorld): Country {
   const roads = new Lines(300), water = new Lines(72);
   let wet = false;
 
-  const near = (x0: number, y0: number, x1: number, y1: number, isles = true): Ask => {
+  const reachOfLand = (c: City): number => 190 + 0.3 * c.r + wide * 0.03;
+  const near = (x0: number, y0: number, x1: number, y1: number): Ask => {
     const list = around(x0, y0, x1, y1), n = list.length, d = new Float64Array(n);
+    /* The coast looks further: else an island would end at the edge of a piece, behind which another city is seen. */
+    const shores = cities.filter((c) => { const r = reachOfLand(c), m = c.r + r * 1.42 + wide * 0.75 + far * 1.5 + 1900; return len(Math.max(x0 - c.x, 0, c.x - x1), Math.max(y0 - c.y, 0, c.y - y1)) < m; });
     return (x, y, out) => {
       const ax = warpX(x, y) * 80 + warp2(x, y) * 26, ay = warpY(x, y) * 80 + warp2(y, x) * 26;
       let a = -1, d1 = SIGHT, lift = 0, sum = 1e-4, s = -1e6, lean = 0, bx = x + ax, by = y + ay;
-      const cx = bx + shoreX(x, y) * 210, cy = by + shoreY(x, y) * 210;
+      const cx = bx + shoreX(x, y) * far, cy = by + shoreY(x, y) * far;
       for (let i = 0; i < n; i += 1) {
         const c = list[i]!, l = len(c.x - x, c.y - y), soft = Math.min(1, Math.max(0, (l - c.r) / 160)), v = soft === 0 ? l - c.r : (l + (len(c.x - bx, c.y - by) - l) * soft) - c.r; d[i] = v;
         if (v < d1) { d1 = v; a = i; }
         const t = Math.max(0, v), k = 1 - Math.min(1, t / SIGHT); if (k > 0) { const g = (k * k * k) / (1 + (t * t) / 32_000); sum += g; lift += g * (10 + 52 * (c.high / most)); }
-        /* The land round a city; where two meet they flow together. */
-        const reach = 250 + 0.55 * c.r, own = reach - (len(c.x + tilt[c.n]![0] * reach * 0.42 - cx, c.y + tilt[c.n]![1] * reach * 0.42 - cy) - c.r), K = 420, o = Math.max(0, K - Math.abs(own - s)); s = Math.max(own, s) + (o * o) / (4 * K);
         if (v < 260) lean += (((x - c.x) * tilt[c.n]![0] + (y - c.y) * tilt[c.n]![1]) / c.r) * 11 * (1 - smooth(0, 260, v));
       }
+      /* The land round a city, on one side more than on the other; where two meet they flow together. */
+      for (const c of shores) { const reach = reachOfLand(c), own = reach - (len(c.x + tilt[c.n]![0] * reach * 0.42 - cx, c.y + tilt[c.n]![1] * reach * 0.42 - cy) - c.r), K = 420, o = Math.max(0, K - Math.abs(own - s)); s = Math.max(own, s) + (o * o) / (4 * K); }
       let other = SIGHT, next = SIGHT;
       if (a >= 0) { const p = parents[list[a]!.n]; for (let i = 0; i < n; i += 1) { if (i === a) continue; const v = d[i]!; if (v < next) next = v; if (v < other && parents[list[i]!.n] !== p) other = v; } }
       for (const c of lands) s = Math.max(s, c.r - len(c.x - cx, c.y - cy));
       const road = roads.far(x, y);
-      s += coast(x, y) * 170 - 40 + coast2(x, y) * 70 + coast3(x, y) * 15 + coast4(x, y) * 4;
+      /* Bays and capes as large as the world allows, then smaller and smaller ones. */
+      s += bay(x, y) * (70 + wide * 0.1) + bay2(x, y) * (70 + wide * 0.045) + coast(x, y) * 80 - 40 + coast2(x, y) * 70 + coast3(x, y) * 15 + coast4(x, y) * 4;
       if (road < 300) s = Math.max(s, 85 - road * 0.6 + coast2(x, y) * 14);
-      s = Math.max(s, 62 - Math.max(0, d1) * 0.5);
-      /* Small islands further out. */
-      if (isles && s < -60) { const o = Math.min((isle(x, y) - 0.5 - 0.5 * smooth(0.45, -0.1, sea(x, y))) * 260, -130 - s * 0.6, (s + 1100) * 0.5); s = Math.max(s, o < 0 ? o * 4 : o); }
-      out.shore = s; out.town = d1; out.city = a < 0 ? -1 : list[a]!.n; out.road = road; out.bx = bx; out.by = by;
+      s = Math.max(s, 46 - Math.max(0, d1) * 0.5);
+      /* A few islands further out, large enough to be seen as such. */
+      if (s < -60) { const o = Math.min((isle(x, y) - 0.6) * (200 + wide * 0.12) + coast2(x, y) * 42 + coast3(x, y) * 12, -120 - s * 0.7, (s + 500 + wide * 0.35) * 0.5); s = Math.max(s, o < 0 ? o * 3 : o); }
+      out.shore = s; out.town = d1; out.city = a < 0 ? -1 : list[a]!.n; out.road = road;
       if (s <= 0) { out.h = Math.max(-26, s * 0.32); out.wood = 0; }
       else {
         /* Mountains where the lands of two parents meet, lower ones between neighbours, and in the wild. */
@@ -122,8 +128,17 @@ export function countryOf(world: TownWorld): Country {
 
   /* -- Roads: through the country from edge to edge, bent, never through a third city ------------------------------------- */
   const ways: Way[] = [], sway = w(30, 340), sway2 = w(31, 120);
-  for (const r of world.roads) {
-    const a = cities[r.a]!, b = cities[r.b]!, l = Math.max(1, len(b.x - a.x, b.y - a.y)), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, k = (more(chance(`${a.id}>${b.id}`), 1) - 0.5) * 0.3;
+  /* Two cities that touch have a lane from one to the other even where nothing is needed: they are one town. */
+  const tied = new Set(world.roads.map((r) => `${r.a}|${r.b}`)), all = [...world.roads]; for (const a of cities) for (const b of around(a.x, a.y, a.x, a.y)) if (b.n > a.n && !tied.has(`${a.n}|${b.n}`) && touch(a, b)) all.push({ a: a.n, b: b.n, needs: 0 });
+  for (const r of all) {
+    const a = cities[r.a]!, b = cities[r.b]!;
+    if (touch(a, b)) {
+      /* Over the border between them, where it crosses the straight way from middle to middle. */
+      const d = Math.max(1, len(b.x - a.x, b.y - a.y)), ux = (b.x - a.x) / d, uy = (b.y - a.y) / d; let lo = 0, hi = d;
+      for (let k = 0; k < 24; k += 1) { const t = (lo + hi) / 2, [x, y] = bentAt(a.x + ux * t, a.y + uy * t); if ((x - a.x) ** 2 + (y - a.y) ** 2 - a.body * a.body < (x - b.x) ** 2 + (y - b.y) ** 2 - b.body * b.body) lo = t; else hi = t; }
+      const at = (t: number): readonly [number, number] => [a.x + ux * t, a.y + uy * t]; ways.push({ line: [at(lo - 6), at(lo + 6)], half: r.needs > 2 ? 5 : 3.6, needs: r.needs, a: r.a, b: r.b }); roads.add(...at(lo - 6), 0, ...at(lo + 6), 0); continue;
+    }
+    const l = Math.max(1, len(b.x - a.x, b.y - a.y)), ux = (b.x - a.x) / l, uy = (b.y - a.y) / l, k = (more(chance(`${a.id}>${b.id}`), 1) - 0.5) * 0.3;
     const n = Math.max(3, Math.round(l / 26)), line: [number, number][] = [];
     for (let i = 0; i <= n; i += 1) {
       const t = i / n, calm = 4 * t * (1 - t), free = Math.min(1, calm * 1.6), off = calm * k * l * 0.8 + (sway(a.x + ux * t * l, a.y + uy * t * l) * Math.min(90, l * 0.09) + sway2(a.x + ux * t * l, a.y + uy * t * l) * 16) * free;
@@ -193,13 +208,13 @@ export interface Piece {
   readonly wet: boolean; readonly dry: boolean; readonly low: number; readonly high: number;
 }
 export function pieceOf(country: Country, x0: number, y0: number, size: number, colours: readonly (readonly number[])[]): Piece {
-  const step = size / (SIDE - 1), N = SIDE + 2 * PAD, ask = country.near(x0 - PAD * step, y0 - PAD * step, x0 + size + PAD * step, y0 + size + PAD * step, step < 100), H = new Float32Array(N * N), p = here();
+  const step = size / (SIDE - 1), N = SIDE + 2 * PAD, ask = country.near(x0 - PAD * step, y0 - PAD * step, x0 + size + PAD * step, y0 + size + PAD * step), H = new Float32Array(N * N), p = here();
   const n = SIDE * SIDE, out = { h: new Float32Array(n), coarse: new Float32Array(n), normal: new Float32Array(n * 3), land: new Float32Array(n * 3), tint: new Float32Array(n * 4), town: new Float32Array(n), road: new Float32Array(n), bent: new Float32Array(n * 2) };
   let wet = false, dry = false, low = 1e6, high = -1e6;
   for (let j = 0; j < N; j += 1) for (let i = 0; i < N; i += 1) {
     ask(x0 + (i - PAD) * step, y0 + (j - PAD) * step, p); H[j * N + i] = p.h;
     const a = i - PAD, b = j - PAD; if (a < 0 || b < 0 || a >= SIDE || b >= SIDE) continue;
-    const k = b * SIDE + a; out.h[k] = p.h; out.land[k * 3] = p.shore; out.land[k * 3 + 1] = p.wood; out.town[k] = p.town; out.road[k] = p.road; out.bent[k * 2] = p.bx; out.bent[k * 2 + 1] = p.by; low = Math.min(low, p.h); high = Math.max(high, p.h);
+    const k = b * SIDE + a; out.h[k] = p.h; out.land[k * 3] = p.shore; out.land[k * 3 + 1] = p.wood; out.town[k] = p.town; out.road[k] = p.road; const [ux, uy] = bentAt(x0 + a * step, y0 + b * step); out.bent[k * 2] = ux; out.bent[k * 2 + 1] = uy; low = Math.min(low, p.h); high = Math.max(high, p.h);
     if (p.shore < 60) wet = true; if (p.shore > -40) dry = true;
     const c = p.city < 0 ? undefined : colours[p.city], f = 1 - smooth(20, 420, p.town); if (c !== undefined) out.tint.set([c[0]!, c[1]!, c[2]!, f], k * 4);
   }

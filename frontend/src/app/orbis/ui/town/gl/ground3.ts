@@ -24,7 +24,7 @@ export interface Node3 {
   /** What is painted on it now, and when it was seen last. */
   cover: number; used: number; far: number;
   /** The cities whose land may reach into it, and when their colours were set last. */
-  realms: readonly number[]; told: number;
+  realms: readonly number[]; told: number; /** More cities than one piece can show on the map. */ crowded: boolean;
 }
 export interface Job { readonly rank: number; readonly run: () => void }
 
@@ -68,16 +68,16 @@ export class Ground3 {
     const c = this.country!, x1 = x0 + size, y1 = y0 + size, near = (x: number, y: number): number => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
     const cities = (from === null ? c.ground.cities.map((o) => o.n) : from.cities).filter((n) => { const o = c.ground.cities[n]!; return near(o.x, o.y) < o.r + 110; });
     const ways = (from === null ? c.ways : from.ways).filter((w) => w.line.some(([x, y]) => near(x, y) < 40));
-    const made: Node3 = { key: `${size}:${x0}:${y0}`, x0, y0, size, box: new Box3(new Vector3(x0, -20, -y1), new Vector3(x1, 420, -y0)), kids: null, ready: false, land: null, sea: null, mat: null, piece: null, stems: null, cities, ways, cover: -1, used: 0, far: 0, realms: [], told: 0 };
+    const made: Node3 = { key: `${size}:${x0}:${y0}`, x0, y0, size, box: new Box3(new Vector3(x0, -20, -y1), new Vector3(x1, 420, -y0)), kids: null, ready: false, land: null, sea: null, mat: null, piece: null, stems: null, cities, ways, cover: -1, used: 0, far: 0, realms: [], told: 0, crowded: false };
     this.all.set(made.key, made); return made;
   }
 
   /** What is to be seen from here. What is missing for that comes back as work. */
-  pick(eye: Vector3, sight: Frustum, wider: Frustum): Job[] {
+  pick(eye: Vector3, sight: Frustum, wider: Frustum, map: boolean): Job[] {
     this.frame += 1; const jobs: Job[] = [], shown: Node3[] = []; if (this.root === null) return jobs;
     const look = (n: Node3, strict: boolean): void => {
       n.used = this.frame; n.far = Math.max(1, n.box.distanceToPoint(eye));
-      if (n.size > LEAST && n.far < n.size * this.fine) {
+      if (n.size > LEAST && (n.far < n.size * this.fine || (map && n.crowded))) {
         if (n.kids === null) { const h = n.size / 2; n.kids = [[0, 0], [h, 0], [0, h], [h, h]].map(([a, b]) => this.node(n.x0 + a!, n.y0 + b!, h, n)); }
         const seen = n.kids.map((k) => (strict && sight.intersectsBox(k.box) ? 2 : wider.intersectsBox(k.box) ? 1 : 0));
         n.kids.forEach((k, i) => { if (seen[i]! > 0) { k.used = this.frame; if (!k.ready) { const far = k.box.distanceToPoint(eye); jobs.push({ rank: (far + 60) / k.size + (seen[i] === 1 ? 40 : 0), run: () => this.make(k) }); } } });
@@ -115,7 +115,7 @@ export class Ground3 {
       EDGES.forEach((f, e) => { for (let i = 0; i < SIDE; i += 1) put(count + e * SIDE + i, f(i), 4 + n.size * 0.03); });
       const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3)); g.setAttribute('aLand', new BufferAttribute(land, 3)); g.setAttribute('aTint', new BufferAttribute(tint, 4)); g.setAttribute('aCoarse', new BufferAttribute(coarse, 2)); g.setAttribute('aBent', new BufferAttribute(bent, 2)); g.setIndex(this.index); g.boundingSphere = ball(p.low, p.high);
       const mx = n.x0 + n.size / 2, my = n.y0 + n.size / 2, by = c.ground.cities.map((o) => ({ n: o.n, d: Math.hypot(o.x - mx, o.y - my) - o.r })).sort((a, b) => a.d - b.d), last = (by[0]?.d ?? 0) + n.size * 1.5 + 500, cities = new Float32Array(this.many * 4);
-      n.realms = by.filter((o) => o.d < last).slice(0, this.many).map((o) => o.n); n.realms.forEach((k, i) => { const o = c.ground.cities[k]!; cities.set([o.x, o.y, o.r, this.realms[k]!.land], i * 4); }); n.told = 0;
+      n.realms = by.filter((o) => o.d < last).slice(0, this.many).map((o) => o.n); n.realms.forEach((k, i) => { const o = c.ground.cities[k]!; cities.set([o.x, o.y, o.body, this.realms[k]!.land], i * 4); }); n.told = 0; n.crowded = by.length > this.many && by[this.many]!.d < n.size * 0.7072 + 80;
       const to = 2 * n.size * this.fine; n.mat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, side: DoubleSide, uniforms: { ...this.G, uMorph: { value: n.size === this.root?.size ? [1e8, 2e8] : [to * 0.74, to] }, uCover: { value: null }, uHas: { value: 0 }, uBox: { value: [n.x0, n.y0, n.size, n.size] }, uCities: { value: cities }, uRealm: { value: new Float32Array(this.many * 4) }, uMany: { value: n.realms.length } }, defines: { REALMS: String(this.many), ...(this.phone ? { LEAN: '1' } : {}) } });
       n.land = new Body(g, n.mat); n.land.visible = false; n.land.matrixAutoUpdate = false; this.stage.add(n.land); n.box.min.y = p.low - 10; n.box.max.y = p.high + 10;
     }

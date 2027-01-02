@@ -3,8 +3,8 @@
  * directly in the world one city, 2 each region inside those, and so on. Everything below such a region is a quarter of the city, everything above it is
  * land around cities. A region that ends earlier is a city where it ends; towers that lie directly in a region above the level are a city of their own.
  *
- * Places: where the map has the regions, drawn together by one factor for the whole world, because a town needs far less ground than the map gives it;
- * whoever would still touch is pushed apart. Roads: only where towers need each other; a need between cities far apart goes through the ones between.
+ * Places: as the map has the regions, but every city is drawn to the ones beside it until they touch: grown up, they are one large city with many quarters
+ * and not many small ones with land between. What lies open between three of them is a park, and the outline stays as uneven as the map. Roads: only where towers need each other; a need between cities far apart goes through the ones between.
  * Nothing is stored. Same world, same places on every device.
  */
 
@@ -12,7 +12,7 @@ import type { RegionId, TowerId } from '../../core/types';
 import type { World } from '../../world/world';
 import type { MapIndex } from '../map/model';
 import type { KeptCity, KeptTown } from './kept';
-import type { TownQuarter } from './plan';
+import { bodyOf, type TownQuarter } from './plan';
 
 /** Houses a city may have: what is chosen by itself, and what can be chosen at all. */
 export const GOOD = 300, MOST_HOUSES = 600;
@@ -84,6 +84,8 @@ export interface City {
   readonly houses: number;
   /** Where its middle lies in the town world (y to the north; on the map it grows to the south), and how far what is built may reach. */
   readonly x: number; readonly y: number; readonly r: number;
+  /** The circle with as much ground as its quarters need: by it the border to the next city is drawn. */
+  readonly body: number;
   /** Mean height of its towers. */
   readonly high: number;
   /** 1: the seat of a land around it, 2: of the whole world; and the quarter whose market is the one of that land. */
@@ -105,9 +107,15 @@ export interface TownWorld {
   readonly x: number; readonly y: number; readonly r: number;
 }
 
-/** So far what is built reaches, for so many houses (a little more than `layTown` needs). */
-export const reachOf = (houses: number): number => Math.round(34 * Math.sqrt(houses) + 34);
-const gapOf = (a: number, b: number): number => 150 + 0.55 * Math.min(a, b);
+/** So far what is built reaches, a corner between two others included. */
+export const reachOf = (body: number): number => Math.round(body * 1.16 + 12);
+type Beside = { readonly body: number; readonly parent: RegionId | null; readonly top: RegionId };
+/** A strip of green between cities of different lands. */
+const beltOf = (a: Beside, b: Beside): number => (a.parent === b.parent ? 0 : a.top === b.top ? 6 : 12);
+/* A little into each other: the border between them is a line then, and hardly a hole is left between three. */
+/** How near to its middle another city may come: a large one has room to spare at its edge, a small one has not. */
+export const holdOf = (body: number): number => body * (0.93 - 0.06 * Math.min(1, Math.max(0, (body - 150) / 110)));
+const touchOf = (a: Beside, b: Beside): number => holdOf(a.body) + holdOf(b.body) + beltOf(a, b);
 const len = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
 /** Things in squares. */
@@ -137,6 +145,47 @@ function quartersOf(index: MapIndex, regions: readonly RegionId[], home: RegionI
   return [...groups].map(([id, of]) => ({ id, of }));
 }
 
+/**
+ * From the map to the country: first one factor for all, then every city is drawn to its neighbours of the map until they touch. Only sums, products and roots,
+ * in the order of the cities, so it is the same everywhere. Returns the factor.
+ */
+function gather(made: Made, raw: readonly { readonly x: number; readonly y: number; readonly r: number }[]): number {
+  const n = made.length; if (n === 1) { made[0]!.x = 0; made[0]!.y = 0; return Math.min(1.5, Math.max(0.05, (made[0]!.r + 200) / Math.max(1, raw[0]!.r))); }
+  /* A tree of the shortest ways over all cities, and who else lies so near that nobody stands between. */
+  const ties: (readonly [a: number, b: number])[] = [], cost = new Float64Array(n).fill(1e18), from = new Int32Array(n).fill(-1), inside = new Uint8Array(n); cost[0] = 0;
+  const gap = (a: number, b: number): number => Math.max(1, len(raw[a]!.x - raw[b]!.x, raw[a]!.y - raw[b]!.y)) * (made[a]!.parent === made[b]!.parent ? 1 : made[a]!.top === made[b]!.top ? 1.3 : 1.6);
+  const near: { k: number; d: number }[][] = raw.map((_, a) => raw.map((_o, k) => ({ k, d: k === a ? 1e18 : gap(a, k) })).sort((p, q) => p.d - q.d || p.k - q.k).slice(0, 8));
+  for (let turn = 0; turn < n; turn += 1) { let at = -1; for (let k = 0; k < n; k += 1) if (inside[k] === 0 && (at < 0 || cost[k]! < cost[at]!)) at = k; inside[at] = 1; if (from[at]! >= 0) ties.push([from[at]!, at]); for (let k = 0; k < n; k += 1) if (inside[k] === 0) { const d = gap(at, k); if (d < cost[k]!) { cost[k] = d; from[k] = at; } } }
+  const had = new Set(ties.map(([a, b]) => (a < b ? a * n + b : b * n + a)));
+  near.forEach((list, a) => { for (const { k, d } of list) { const key = a < k ? a * n + k : k * n + a; if (had.has(key) || list.some((o) => o.k !== k && o.d < d && gap(o.k, k) < d)) continue; had.add(key); ties.push([a, k]); } });
+  const want = ties.map(([a, b]) => touchOf(made[a]!, made[b]!) / Math.max(1, len(raw[a]!.x - raw[b]!.x, raw[a]!.y - raw[b]!.y))).sort((a, b) => a - b), scale = Math.min(1.5, Math.max(0.02, want[want.length >> 1]!));
+  made.forEach((c, i) => { c.x = raw[i]!.x * scale; c.y = raw[i]!.y * scale; });
+  const big = Math.max(...made.map((c) => c.body)), sets = [...new Map(made.map((c) => [c.parent, made.filter((o) => o.parent === c.parent)])).values()].filter((l) => l.length > 2);
+  for (let turn = 0; turn < 460; turn += 1) {
+    /* Drawn together, less and less; at the end they only make room for each other. */
+    const pull = turn < 340 ? 0.3 * (1 - turn / 400) : 0;
+    if (pull > 0) for (const [i, k] of ties) {
+      const a = made[i]!, b = made[k]!, dx = b.x - a.x, dy = b.y - a.y, d = Math.max(0.01, len(dx, dy)), over = d - touchOf(a, b); if (over <= 0) continue;
+      const m = (b.body * b.body) / (a.body * a.body + b.body * b.body), f = (Math.min(over, big) * pull * 0.5) / d; a.x += dx * f * m; a.y += dy * f * m; b.x -= dx * f * (1 - m); b.y -= dy * f * (1 - m);
+    }
+    /* What belongs together gathers a little round its middle. */
+    if (pull > 0) for (const list of [made, ...sets]) { let x = 0, y = 0, m = 0; for (const c of list) { const a = c.body * c.body; x += c.x * a; y += c.y * a; m += a; } x /= m; y /= m; const f = pull * (list === made ? 0.05 : 0.07); for (const c of list) { c.x += (x - c.x) * f; c.y += (y - c.y) * f; } }
+    const at = new Squares(big * 2 + 60); made.forEach((c, i) => at.add(c.x, c.y, i));
+    let moved = false;
+    made.forEach((a, i) => at.each(a.x, a.y, big + a.body + 50, (k) => {
+      if (k <= i) return;
+      const b = made[k]!; let dx = b.x - a.x, dy = b.y - a.y, d = len(dx, dy); if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+      const over = touchOf(a, b) - d; if (over <= 0.5) return;
+      const m = (b.body * b.body) / (a.body * a.body + b.body * b.body), f = over * 0.7; moved = true;
+      a.x -= (dx / d) * f * m; a.y -= (dy / d) * f * m; b.x += (dx / d) * f * (1 - m); b.y += (dy / d) * f * (1 - m);
+    }));
+    if (!moved && pull === 0) break;
+  }
+  let mx = 0, my = 0, m = 0; for (const c of made) { mx += c.x * c.houses; my += c.y * c.houses; m += c.houses; }
+  for (const c of made) { c.x = Math.round(c.x - mx / m); c.y = Math.round(c.y - my / m); }
+  return scale;
+}
+
 /** `kept`: cities that have a place stay there, with the quarters they have. */
 export function townWorldOf(index: MapIndex, level: number, kept: KeptTown | null = null): TownWorld {
   const { world } = index, had: (KeptCity | undefined)[] = [], made: { -readonly [K in keyof City]: City[K] }[] = [], cityOf = new Map<RegionId, number>();
@@ -155,36 +204,14 @@ export function townWorldOf(index: MapIndex, level: number, kept: KeptTown | nul
     });
     /* A city of the towers above the level stands where they stand. */
     raw.push(c.alone ? { x: mx / houses, y: -my / houses, r: at.r * 0.3 } : { x: at.x, y: -at.y, r: at.r });
-    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, of: cut_.map((q) => q.of), houses, x: 0, y: 0, r: Math.max(old?.r ?? 0, reachOf(houses)), high: high / houses, rank: 0, main: old !== undefined ? old.main : quarters.reduce((a, q, i) => (q.towers.length > quarters[a]!.towers.length ? i : a), 0) });
+    made.push({ n, id: c.id, parent: c.alone ? c.id : world.regions.get(c.id)!.parent, top: topOf(c.id), regions, quarters, of: cut_.map((q) => q.of), houses, x: 0, y: 0, body: 0, r: old?.r ?? 0, high: high / houses, rank: 0, main: old !== undefined ? old.main : quarters.reduce((a, q, i) => (q.towers.length > quarters[a]!.towers.length ? i : a), 0) });
   }
-  const count = made.length;
-  if (count === 0) return { level, cities: [], around: [], roads: [], cityOf, scale: 1, seat: -1, x: 0, y: 0, r: 400 };
+  for (const c of made) { c.body = bodyOf(c.quarters.map((q) => q.towers.length)); c.r = Math.max(c.r, reachOf(c.body)); }
+  if (made.length === 0) return { level, cities: [], around: [], roads: [], cityOf, scale: 1, seat: -1, x: 0, y: 0, r: 400 };
 
   if (had.some((o) => o !== undefined)) return around_(index, level, made, kept!.scale, cityOf, (made_) => { beside(made_, raw, had, kept!.scale); return made_.findIndex((c) => c.id === kept!.seat); });
 
-  /* One factor for the whole world: most neighbours then have room between them. */
-  let cell = 1; for (const o of raw) cell = Math.max(cell, o.r); cell *= 0.7;
-  const first = new Squares(cell); raw.forEach((o, i) => first.add(o.x, o.y, i));
-  const want: number[] = [];
-  raw.forEach((o, i) => { let most = 0; for (let reach = cell; most === 0 && reach < cell * 9 && count > 1; reach *= 2) first.each(o.x, o.y, reach, (k) => { if (k !== i) most = Math.max(most, (made[i]!.r + made[k]!.r + gapOf(made[i]!.r, made[k]!.r)) / Math.max(1, len(raw[k]!.x - o.x, raw[k]!.y - o.y))); }); want.push(most > 0 ? most : (made[i]!.r + 260) / Math.max(1, o.r)); });
-  want.sort((a, b) => a - b);
-  const scale = Math.min(1.5, Math.max(0.05, want[Math.floor((count - 1) * 0.8)]!));
-  made.forEach((c, i) => { c.x = raw[i]!.x * scale; c.y = raw[i]!.y * scale; });
-  const big = Math.max(...made.map((c) => c.r));
-  for (let turn = 0; turn < 60; turn += 1) {
-    const at = new Squares(big * 2 + 300); made.forEach((c, i) => at.add(c.x, c.y, i));
-    let moved = false;
-    made.forEach((a, i) => at.each(a.x, a.y, big + a.r + gapOf(a.r, big), (k) => {
-      if (k <= i) return;
-      const b = made[k]!; let dx = b.x - a.x, dy = b.y - a.y, d = len(dx, dy); if (d < 0.01) { dx = 1; dy = 0; d = 1; }
-      const over = a.r + b.r + gapOf(a.r, b.r) - d; if (over <= 1) return;
-      const s = (b.r * b.r) / (a.r * a.r + b.r * b.r); moved = true;
-      a.x -= (dx / d) * over * s * 0.7; a.y -= (dy / d) * over * s * 0.7; b.x += (dx / d) * over * (1 - s) * 0.7; b.y += (dy / d) * over * (1 - s) * 0.7;
-    }));
-    if (!moved) break;
-  }
-  for (const c of made) { c.x = Math.round(c.x); c.y = Math.round(c.y); }
-
+  const scale = gather(made, raw);
   return around_(index, level, made, scale, cityOf, () => -1);
 }
 
@@ -206,7 +233,8 @@ function beside(made: Made, raw: readonly { readonly x: number; readonly y: numb
     let moved = false;
     for (const a of fresh) for (const b of made) {
       if (a === b) continue; let dx = a.x - b.x, dy = a.y - b.y, d = len(dx, dy); if (d < 0.01) { dx = 1; dy = 0; d = 1; }
-      const over = a.r + b.r + gapOf(a.r, b.r) - d; if (over <= 1) continue; moved = true;
+      /* What stands already was not laid out for this neighbour: a little more room. */
+      const over = touchOf(a, b) + (had[b.n] === undefined ? 0 : 0.14 * b.body + 30) - d; if (over <= 1) continue; moved = true;
       /* A little to the side as well, so that it does not go to and fro between two. */
       const k = had[b.n] === undefined ? 0.4 : 0.8, s = turn > 40 ? 0.3 : 0; a.x += ((dx - dy * s) / d) * over * k; a.y += ((dy + dx * s) / d) * over * k;
     }

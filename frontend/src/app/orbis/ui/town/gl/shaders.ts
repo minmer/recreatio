@@ -86,6 +86,8 @@ uniform vec4 uCities[REALMS];
 uniform vec4 uRealm[REALMS];
 uniform int uMany;
 uniform float uPlan;
+uniform vec3 uTownC;
+uniform vec3 uAtSea;
 varying vec2 vBent;
 varying vec3 vW;
 varying vec3 vN;
@@ -103,13 +105,17 @@ vec2 grassAt(vec2 g) {
   return vec2(m.x / 0.5, m.y);
 #endif
 }
-/** The flat map: every land in its colour, the fuller the more is known; its border as a band, the one between two cities as a hair; slopes only hinted at. */
+/**
+ * The flat map: every land in its colour, the fuller the more is known; its border as a band, the one between two cities as a hair; slopes only hinted at.
+ * From afar a town is the ground built on: it grows from its middle with what is won there, until the towns meet and are one. Nearer it gives way to the houses.
+ */
 vec3 atlas(vec2 uv) {
-  float v1 = 1e9, v2 = 1e9, v3 = 1e9, kin = -1.0, reach = 1.0; vec4 own = vec4(uPaper, 0.0); vec2 d1 = vec2(1.0, 0.0), d2 = -d1, d3 = -d1;
-  for (int i = 0; i < uMany; i++) { vec2 d = uCities[i].xy - vBent; float l = length(d), v = l - uCities[i].z; d /= max(l, 1.0); if (v < v1) { v2 = v1; d2 = d1; v1 = v; d1 = d; own = uRealm[i]; kin = uCities[i].w; reach = uCities[i].z; } else if (v < v2) { v2 = v; d2 = d; } }
-  for (int i = 0; i < uMany; i++) if (uCities[i].w != kin) { vec2 d = uCities[i].xy - vBent; float l = length(d), v = l - uCities[i].z; if (v < v3) { v3 = v; d3 = d / max(l, 1.0); } }
-  /* In pixels, by how fast the difference grows: a line is equally thick everywhere. */
-  float near = (v2 - v1) / (max(length(d2 - d1), 0.3) * uPx), land = (v3 - v1) / (max(length(d3 - d1), 0.3) * uPx), coast = vShore / max(fwidth(vShore), 1e-3);
+  float v1 = 1e18, v2 = 1e18, v3 = 1e18, kin = -1.0, reach = 1.0, mid = 0.0; vec4 own = vec4(uPaper, 0.0); vec2 d1 = vec2(1.0, 0.0), d2 = -d1, d3 = -d1;
+  for (int i = 0; i < uMany; i++) { vec2 d = uCities[i].xy - vBent; float v = dot(d, d) - uCities[i].z * uCities[i].z; if (v < v1) { v2 = v1; d2 = d1; v1 = v; d1 = d; own = uRealm[i]; kin = uCities[i].w; reach = uCities[i].z; } else if (v < v2) { v2 = v; d2 = d; } }
+  for (int i = 0; i < uMany; i++) if (uCities[i].w != kin) { vec2 d = uCities[i].xy - vBent; float v = dot(d, d) - uCities[i].z * uCities[i].z; if (v < v3) { v3 = v; d3 = d; } }
+  mid = length(d1);
+  /* In units of ground, then in pixels: a line is equally thick everywhere. */
+  float next = (v2 - v1) / (2.0 * max(length(d2 - d1), 1.0)), near = next / uPx, land = (v3 - v1) / (2.0 * max(length(d3 - d1), 1.0) * uPx), coast = vShore / max(fwidth(vShore), 1e-3);
   vec3 col = mix(uPaper, own.rgb, 0.16 + 0.5 * own.a);
   vec3 n = normalize(vec3(vN.x, vN.y * 0.7, vN.z));
   col *= clamp(1.0 + 0.3 * (dot(n, vec3(-0.5, 0.7, 0.5)) - 0.7), 0.9, 1.06);
@@ -117,13 +123,17 @@ vec3 atlas(vec2 uv) {
   col = mix(col, own.rgb * 0.92, 0.5 * sm(15.0, 1.0, min(land, coast * 1.2)));
   col = mix(col, uInk, 0.26 * sm(1.1, 0.3, near)); col = mix(col, uInk, 0.55 * sm(1.7, 0.7, land));
   /* The ground of a town, and its lanes. */
-  col = mix(col, mix(uPaper, own.rgb, 0.1), 0.8 * sm(-0.14, -0.5, v1 / reach));
+  col = mix(col, mix(uPaper, own.rgb, 0.1), 0.55 * sm(1.25, 0.6, mid / reach));
+  float grown = (1.03 + 0.2 * sm(0.3, 0.04, next / reach)) * sqrt(own.a) + 0.16 * (vnoise(vBent / (reach * 0.22)) - 0.5) * step(0.001, own.a), edge = uPx * 1.2 / reach;
+  float built = sm(edge, -edge, mid / reach - grown) * sm(0.4, 1.6, next / max(uPx, 3.0)) * step(0.0, vShore - 3.0) * (1.0 - uPlan);
+  col = mix(col, uTownC * (0.96 + 0.08 * vnoise(vBent / 46.0)), built * 0.92);
   if (uHas > 0.5) { vec4 cv = texture2D(uCover, uv); col = mix(col, mix(uPaper, vec3(1.0), uPaper.r > 0.5 ? 0.7 : 0.34), 0.9 * uPlan * max(sm(0.2, 0.6, cv.r), sm(0.25, 0.7, cv.b))); }
-  return mix(col, uInk, 0.6 * sm(1.6, 0.5, coast));
+  /* The line of the coast goes over softly into the water. */
+  return mix(uAtSea * 1.05, mix(col, uInk, 0.6 * sm(1.6, 0.5, coast)), sm(-1.2, -0.1, coast));
 }
 void main() {
   vec2 g = vec2(vW.x, -vW.z);
-  if (uRise < 1.0 && vShore < 0.0) discard;
+  if (uRise < 1.0 && vShore < -1.3 * fwidth(vShore) * (1.0 - uRise)) discard;
   if (uRise <= 0.0) { gl_FragColor = vec4(atlas((g - uBox.xy) / uBox.zw), 1.0); return; }
   vec2 q = abs(mod(g, 8192.0) - 4096.0);
   vec2 uv = (g - uBox.xy) / uBox.zw;

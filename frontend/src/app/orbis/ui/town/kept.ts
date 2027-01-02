@@ -18,7 +18,7 @@ import { addTowers, layTown, type Lane, type Market, type Plot, type TownPlan, t
 export interface KeptCity { readonly id: RegionId; readonly x: number; readonly y: number; readonly r: number; readonly main: number; /** In the units and at the place of the town world. */ readonly plan: TownPlan; /** The regions of each quarter. */ readonly of: readonly (readonly RegionId[])[] }
 export interface KeptTown { readonly level: number; readonly variant: number; readonly scale: number; readonly seat: RegionId; readonly cities: ReadonlyMap<RegionId, KeptCity> }
 /** What is to be planned of one city; the answer lies at its place in the country. */
-export interface Ask { readonly x: number; readonly y: number; readonly quarters: readonly TownQuarter[]; readonly variant: number; readonly kept?: KeptCity; /** Other cities, which are not built over. */ readonly others: readonly (readonly [x: number, y: number, r: number])[] }
+export interface Ask { readonly x: number; readonly y: number; readonly quarters: readonly TownQuarter[]; readonly variant: number; readonly kept?: KeptCity; /** Other cities, which are not built over, and the body of each. */ readonly others: readonly (readonly [x: number, y: number, r: number])[]; readonly body: number }
 
 const len = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
@@ -31,7 +31,7 @@ export function headOf(world: World): { readonly head: TownHead; readonly layer:
 /* -- Growing --------------------------------------------------------------------------------------------------------------------- */
 
 export function planFor(a: Ask): TownPlan {
-  return a.kept === undefined ? moved(layTown(a.quarters, a.variant), a.x, a.y) : grow(a.kept, a.quarters, a.variant, a.others);
+  return a.kept === undefined ? moved(layTown(a.quarters, a.variant, { x: a.x, y: a.y, body: a.body, others: a.others }), a.x, a.y) : grow(a.kept, a.quarters, a.variant, a.others);
 }
 /** Sixteen directions: whole numbers, so that every device goes the same way. */
 const ROUND = [[100, 0], [92, 38], [71, 71], [38, 92], [0, 100], [-38, 92], [-71, 71], [-92, 38], [-100, 0], [-92, -38], [-71, -71], [-38, -92], [0, -100], [38, -92], [71, -71], [92, -38]] as const;
@@ -66,7 +66,7 @@ function suburb(city: TownPlan, quarter: TownQuarter, home: number | undefined, 
   };
   let best: readonly [number, number] | null = null, least = Infinity;
   for (const crowded of [false, true]) {
-    for (const [dx, dy] of ROUND) for (let d = small.r * 0.5; d < city.r + small.r + 400; d += 14) {
+    for (const [dx, dy] of ROUND) for (let d = small.r * 0.5; d < city.r + small.r + 3000; d += 14) {
       const x = Math.round(city.x + (dx * d) / 100), y = Math.round(city.y + (dy * d) / 100), v = d * 0.6 + len(x - goal[0], y - goal[1]); if (v >= least) continue;
       if (crowded ? len(x - city.x, y - city.y) > city.r + small.r : clear(x, y)) { best = [x, y]; least = v; break; }
     }
@@ -106,7 +106,8 @@ export function complete(world: World, kept: KeptTown, town: TownWorld): boolean
 }
 export const askFor = (town: TownWorld, n: number, kept: KeptTown | null, variant: number): Ask => {
   const c = town.cities[n]!, had = kept?.cities.get(c.id);
-  return { x: c.x, y: c.y, quarters: c.quarters, variant, ...(had === undefined ? {} : { kept: had }), others: had === undefined ? [] : town.cities.filter((o: City) => o.n !== n && len(o.x - c.x, o.y - c.y) < o.r + c.r + 1600).map((o: City) => [o.x, o.y, o.r] as const) };
+  return { x: c.x, y: c.y, quarters: c.quarters, variant, ...(had === undefined ? {} : { kept: had }), body: c.body,
+    others: town.cities.filter((o: City) => o.n !== n && len(o.x - c.x, o.y - c.y) < (had === undefined ? (o.body + c.body) * 1.3 + 60 : o.r + c.r + 3600)).map((o: City) => [o.x, o.y, had === undefined ? o.body : o.r] as const) };
 };
 
 /* -- As text: small whole numbers, each city from its own middle ------------------------------------------------------------------- */

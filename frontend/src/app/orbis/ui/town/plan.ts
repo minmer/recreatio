@@ -7,6 +7,7 @@
  *   lanes      roads from market to market only where towers need each other across the border (`needs`: how many); the rest grows from
  *              the markets like the veins of a leaf towards land no lane reaches yet, so lanes fork like a Y and never run through a house
  *   plots      wall to wall along the lanes near a market, looser further out; about one in five stays free (a garden)
+ *   border     where another city lies beside this one both fill the land up to one bent line between them: together they are one large city
  *   towers     in the order of their needs, each on the free plot nearest to what it needs and to the market, then a short settling by
  *              exchange. `held`: places that already exist stay; new towers go into the gardens
  * </code>
@@ -79,6 +80,23 @@ class Near {
   }
 }
 
+/* -- The border between two cities ------------------------------------------------------------------------------------- */
+
+/** Where a city lies in the country, how large its body is, and the cities beside it. */
+export interface Cell { readonly x: number; readonly y: number; readonly body: number; readonly others: readonly (readonly [x: number, y: number, body: number])[] }
+const warpA = waves(0.137, 230), warpB = waves(0.291, 230), warpC = waves(0.613, 74), warpD = waves(0.787, 74);
+/** Borders are straight only to this function: the land and the cities ask the same one, so a line on the map is the gap between two houses. */
+export const bentAt = (x: number, y: number): readonly [number, number] => [x + warpA(x, y) * 42 + warpC(x, y) * 10, y + warpB(x, y) * 42 + warpD(x, y) * 10];
+/** How far inside its own land a point of a city lies (negative: in that of another), and how far the next city reaches there. */
+function borderOf(cell: Cell | null): (x: number, y: number) => readonly [inside: number, next: number] {
+  if (cell === null || cell.others.length === 0) return () => [1e6, 1e12];
+  return (px, py) => {
+    const [x, y] = bentAt(px + cell.x, py + cell.y), mine = (x - cell.x) ** 2 + (y - cell.y) ** 2 - cell.body * cell.body; let least = 1e6, next = 1e12;
+    for (const [ox, oy, r] of cell.others) { const o = (x - ox) ** 2 + (y - oy) ** 2 - r * r, d = (o - mine) / (2 * Math.max(1, dist(ox, oy, cell.x, cell.y))); if (d < least) least = d; if (o < next) next = o; }
+    return [least, next];
+  };
+}
+
 /* -- The land of the quarters ------------------------------------------------------------------------------------------ */
 
 const plotsFor = (n: number): number => Math.max(5, Math.ceil(n * (1 + PLOT.free)) + 1);
@@ -86,9 +104,13 @@ const marketR = (n: number, rank: number): number => (15 + 2.6 * Math.sqrt(Math.
 
 interface Site { readonly id: string; x: number; y: number; r: number; readonly n: number; readonly rank: number }
 
+const siteR = (n: number, rank: number): number => Math.sqrt((plotsFor(n) * 1300) / 3.14159) + marketR(n, rank) * 0.5;
+/** How large the body of a city is: a circle with the ground of all its quarters. */
+export const bodyOf = (sizes: readonly number[]): number => Math.sqrt(sizes.reduce((a, n) => a + siteR(n, 0) ** 2, 0));
+
 /** The quarters, from where their regions lie, drawn together until they touch. */
 function settle(quarters: readonly TownQuarter[], grow: readonly number[]): Site[] {
-  const sites = quarters.map((q, i) => ({ id: q.id, x: q.x, y: q.y, n: q.towers.length, rank: q.rank ?? 0, r: (Math.sqrt((plotsFor(q.towers.length) * 1300) / 3.14159) + marketR(q.towers.length, q.rank ?? 0) * 0.5) * grow[i]! }));
+  const sites = quarters.map((q, i) => ({ id: q.id, x: q.x, y: q.y, n: q.towers.length, rank: q.rank ?? 0, r: siteR(q.towers.length, q.rank ?? 0) * grow[i]! }));
   if (sites.length < 2) { if (sites[0] !== undefined) { sites[0].x = 0; sites[0].y = 0; } return sites; }
   let spread = 0, want = 0;
   for (let i = 0; i < sites.length; i += 1) for (let j = 0; j < i; j += 1) { const a = sites[i]!, b = sites[j]!; spread += dist(a.x, a.y, b.x, b.y); want += a.r + b.r; }
@@ -109,20 +131,24 @@ function settle(quarters: readonly TownQuarter[], grow: readonly number[]): Site
       a.x += ux * over * share * 0.6; a.y += uy * over * share * 0.6; b.x -= ux * over * (1 - share) * 0.6; b.y -= uy * over * (1 - share) * 0.6;
     }
   }
+  /* Their middle is the middle of the city. */
+  let mx = 0, my = 0, m = 0; for (const s of sites) { const a = s.r * s.r; mx += s.x * a; my += s.y * a; m += a; }
+  for (const s of sites) { s.x -= mx / m; s.y -= my / m; }
   return sites;
 }
 
 /** Which quarter the land at a point belongs to (−1: none), and how far inside the town it lies. */
-interface Land { of(x: number, y: number): number; bend(x: number, y: number): readonly [number, number]; power(i: number, x: number, y: number): number }
-const EDGE = 0.1, INNER = 0.5;
-function landOf(sites: readonly Site[], seed: number): Land {
+interface Land { of(x: number, y: number): number; bend(x: number, y: number): readonly [number, number]; power(i: number, x: number, y: number): number; /** How far from the land of the next city. */ inside(x: number, y: number): number }
+const EDGE = 0.1, INNER = 0.5, GAP = 8;
+function landOf(sites: readonly Site[], seed: number, border: ReturnType<typeof borderOf>): Land {
   const mean = sites.reduce((a, s) => a + s.r, 0) / Math.max(1, sites.length);
   const ax = waves(seed, mean * 0.75), ay = waves(more(seed, 7), mean * 0.75), bx = waves(more(seed, 8), mean * 0.3), by = waves(more(seed, 9), mean * 0.3);
   const bend = (x: number, y: number): readonly [number, number] => [(ax(x, y) * 0.34 + bx(x, y) * 0.1) * mean, (ay(x, y) * 0.34 + by(x, y) * 0.1) * mean];
   const power = (i: number, x: number, y: number): number => { const s = sites[i]!; return ((x - s.x) * (x - s.x) + (y - s.y) * (y - s.y)) / (s.r * s.r) - 1; };
   return {
-    bend, power,
+    bend, power, inside: (x, y) => border(x, y)[0],
     of: (px, py) => {
+      const [own, next] = border(px, py); if (own < GAP) return -1;
       const [dx, dy] = bend(px, py);
       const x = px + dx, y = py + dy;
       let best = -1, least = Infinity, second = Infinity;
@@ -131,7 +157,7 @@ function landOf(sites: readonly Site[], seed: number): Land {
         if (v < least) { second = least; least = v; best = i; } else if (v < second) second = v;
       }
       if (best < 0) return -1;
-      const r2 = sites[best]!.r * sites[best]!.r;
+      const r2 = sites[best]!.r * sites[best]!.r; second = Math.min(second, next);
       /* Between quarters the land is filled further than at the outer edge, so that no wedge stays open. */
       return least < r2 * EDGE || (least < r2 * INNER && second < r2 * INNER * 1.15) ? best : -1;
     }
@@ -393,10 +419,11 @@ function plotsOf(net: Net, lanes: readonly Lane[], ends: readonly (readonly [num
     const p = { x, y, dx, dy, w, d }, ring = cornersOf(p, 0.35);
     const q = land.of(x, y);
     if (q < 0 && land.of(x + dx * d * 0.5, y + dy * d * 0.5) < 0) return false;
+    if (land.inside(x, y) < 40 && ring.some(([a, b]) => land.inside(a, b) < 3)) return false;
     let clear = true;
     const own = Math.sqrt(w * w + d * d) / 2;
     taken.each(x, y, 50, (n) => { if (!clear) return; const o = out[n]!; if (dist(x, y, o.x, o.y) < own + Math.sqrt(o.w * o.w + o.d * o.d) / 2 && overlap(ring, rings[n]!)) clear = false; });
-    if (!clear || markets.some((m) => dist(x, y, m.x, m.y) < m.r * 1.4 + 26 && (overlap(ring, m.ring.slice(0, 4)) || ring.some(([a, b]) => inside(m.ring, a, b)) || m.ring.some(([a, b]) => overlap(ring, [[a - 1, b - 1], [a + 1, b - 1], [a + 1, b + 1], [a - 1, b + 1]]))))) return false;
+    if (!clear || markets.some((m) => dist(x, y, m.x, m.y) < m.r * 1.4 + 26 && (overlap(ring, m.ring.slice(0, 4)) || cornersOf(p, -0.4).some(([a, b]) => inside(m.ring, a, b)) || m.ring.some(([a, b]) => overlap(ring, [[a - 1, b - 1], [a + 1, b - 1], [a + 1, b + 1], [a - 1, b + 1]]))))) return false;
     pieces.each(x, y, 42, (n) => {
       if (!clear) return;
       const s = segs[n]!, l = Math.max(0.01, dist(s.a[0], s.a[1], s.b[0], s.b[1]));
@@ -527,15 +554,15 @@ export function needsAcross(quarters: readonly TownQuarter[]): Map<string, numbe
 }
 
 /** `variant`: another arrangement of the same town, for whoever lays it anew and likes the first one less. */
-export function layTown(quarters: readonly TownQuarter[], variant = 0): TownPlan {
-  const other = variant === 0 ? '' : `#${variant}`, seed = chance(quarters.map((q) => q.id).join(',') + other), across = needsAcross(quarters);
+export function layTown(quarters: readonly TownQuarter[], variant = 0, cell: Cell | null = null): TownPlan {
+  const border = borderOf(cell), other = variant === 0 ? '' : `#${variant}`, seed = chance(quarters.map((q) => q.id).join(',') + other), across = needsAcross(quarters);
   let grow = quarters.map(() => 1);
   let sites: Site[] = [], markets: Market[] = [], spots: Spot[] = [], lanes: Lane[] = [];
   let best: { sites: Site[]; markets: Market[]; spots: Spot[]; lanes: Lane[]; off: number } | null = null;
   /* As much land as there are plots to lay: a few rounds until every quarter has room, and not too much of it. */
   for (let turn = 0; turn < 7; turn += 1) {
     sites = settle(quarters, grow);
-    const land = landOf(sites, seed);
+    const land = landOf(sites, seed, border);
     markets = sites.map((s) => marketOf(s, land, chance(s.id + other)));
     const net = lanesOf(sites, land, markets, across, seed), made = chains(net, across);
     lanes = made.lanes;
@@ -563,7 +590,14 @@ export function layTown(quarters: readonly TownQuarter[], variant = 0): TownPlan
   while (gone.size > 0) { const served = lanes.map((_, i) => used.has(i)); const next = lanes.filter((l) => !gone.has(l)); const was = lanes; lanes = next; const serves = new Set(was.filter((_, i) => served[i])); used.clear(); lanes.forEach((l, i) => { if (serves.has(l)) used.add(i); }); gone = new Set(lanes.filter((l, i) => l.kind !== 'road' && !used.has(i) && (tip(l.line[0]!, l) || tip(l.line[l.line.length - 1]!, l)))); }
   spots = spots.filter((_, k) => keep.has(k));
   const at = assign(quarters, spots, new Map());
-  return finish(quarters, sites, markets, spots, lanes, at);
+  /* Where a quarter between others has too little ground, the last ones live next door: in the nearest garden of the city. */
+  const taken = new Set(at.values());
+  quarters.forEach((q, i) => { for (const t of q.towers) {
+    if (at.has(t.id)) continue;
+    let near = -1, least = Infinity; spots.forEach((s, k) => { const d = dist(s.x, s.y, markets[i]!.x, markets[i]!.y); if (d < least && !taken.has(k)) { least = d; near = k; } });
+    if (near >= 0) { at.set(t.id, near); taken.add(near); }
+  } });
+  return finish(quarters, sites, markets, spots, lanes, at, cell !== null);
 }
 
 /** More towers in a town that stands: they go into the gardens, nobody moves. A tower for which no garden is left gets no place here (`kept.ts` lays a suburb). */
@@ -578,10 +612,11 @@ const withTowers = (plots: readonly Omit<Plot, 'tower'>[], at: ReadonlyMap<strin
   return plots.map(({ quarter, x, y, dx, dy, w, d, far }, i) => ({ quarter, x, y, dx, dy, w, d, far, tower: who.get(i) ?? null }));
 };
 
-function finish(quarters: readonly TownQuarter[], sites: readonly Site[], markets: readonly Market[], spots: readonly Spot[], lanes: readonly Lane[], at: ReadonlyMap<string, number>): TownPlan {
+function finish(quarters: readonly TownQuarter[], sites: readonly Site[], markets: readonly Market[], spots: readonly Spot[], lanes: readonly Lane[], at: ReadonlyMap<string, number>, settled: boolean): TownPlan {
   const plots = withTowers(spots.map((s) => ({ ...s, x: round(s.x), y: round(s.y), w: round(s.w), d: round(s.d), dx: Math.round(s.dx * 1000) / 1000, dy: Math.round(s.dy * 1000) / 1000, far: Math.round(s.far) })), at);
   const points = [...plots.map((p) => [p.x, p.y] as const), ...markets.map((m) => [m.x, m.y] as const)];
-  const cx = points.reduce((a, p) => a + p[0], 0) / Math.max(1, points.length), cy = points.reduce((a, p) => a + p[1], 0) / Math.max(1, points.length);
+  /* With its borders drawn a city stands where it stands; without, its middle is the middle of what is built. */
+  const cx = settled ? 0 : points.reduce((a, p) => a + p[0], 0) / Math.max(1, points.length), cy = settled ? 0 : points.reduce((a, p) => a + p[1], 0) / Math.max(1, points.length);
   return {
     quarters: quarters.map((q, i) => ({ id: q.id, x: sites[i]!.x, y: sites[i]!.y, r: sites[i]!.r, market: markets[i]!, high: q.towers.reduce((a, t) => a + t.height, 0) / Math.max(1, q.towers.length) })),
     plots, lanes: lanes.map((l) => ({ ...l, line: l.line.map(([x, y]) => [round(x), round(y)] as const) })), at,
