@@ -9,6 +9,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 
 import { isPiecedRef } from '../../cogita/media/fileLimit';
+import { useRated } from '../../cogita/media/rate';
+import { SpeedButton } from '../../cogita/media/SpeedButton';
 import { useT } from '../../core/i18n';
 import { str, type EntryData } from '../../library/libraryKinds';
 import { mediaOf } from '../../library/music';
@@ -99,6 +101,8 @@ export function SermonPlayer({ data, player, openFile, onTime, onPlaying, from =
           </div>
         );
       })}
+      {/* an address that opens elsewhere has its own speed there */}
+      {tracks.some((x) => x.file !== null || mediaFile(x.url) !== null) && <p className="sm-speed"><SpeedButton /></p>}
       {lead === undefined && <p className="wk-note">{t('sermons.player.external')}</p>}
     </div>
   );
@@ -144,6 +148,7 @@ function FilePlayer({ file, video, openFile, media, start, from, onStarted, onTi
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
   const at = useRef<number | null>(null);
+  const keep = useRated<HTMLMediaElement>(media);
   const load = useCallback((from: number | null) => {
     at.current = from;
     setState('loading');
@@ -187,6 +192,5 @@ function FilePlayer({ file, video, openFile, media, start, from, onStarted, onTi
     onPause: () => onPlaying?.(false),
     onEnded: () => onPlaying?.(false)
   };
-  const keep = (el: HTMLMediaElement | null) => { if (media !== undefined) media.current = el; };
   return video ? <video ref={keep} className="lib-video" {...shared} /> : <audio ref={keep} className="lib-audio" {...shared} />;
 }

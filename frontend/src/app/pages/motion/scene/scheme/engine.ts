@@ -2,7 +2,8 @@
  * THE SCHEME ON THE SCREEN — one persistent SVG, drawn by hand (no React inside), so that the same element can stand on both sides of a
  * change: it leaves its small place, travels to its large one and grows on the way (W11). Going in is coming nearer: the rest moves away from
  * the opened thing, the new comes out of it; going out is stepping back. Lines, rules and signs go with the words beside them. When an element is
- * spoken of for the first time, its form moves once (W12, `moves.ts`). Whatever happens during a movement starts from where everything is at that moment.
+ * spoken of for the first time, its form moves once (W12, `moves.ts`). Where a board is built up (`SchemeState.stands`, `standing.ts`) a thing comes
+ * with that movement, each keeps its place from the beginning, and nothing else moves. Whatever happens during a movement starts from where everything is at that moment.
  *
  * Movement is worked out in `morph.ts`, places in `layout.ts`, zoom and pan in `../viewControl.ts`.
  */
@@ -17,6 +18,8 @@ import { attached, AWAY, carry, gapped, glide, grown, linkPairs, mix, mixRect, p
 import { movementMs, movementOf, type MoveStep } from './moves';
 import { lengthOf, type P } from './route';
 import type { Scheme } from './scheme';
+import { QUIET, strengths, turns } from './presence';
+import type { Stands } from './standing';
 import { builtInBook, type TemplateBook } from './templates';
 
 export interface SchemeState {
@@ -28,7 +31,14 @@ export interface SchemeState {
   readonly only?: boolean;
   /** These are spoken of for the first time: their form moves once. `key`: this occasion; `links`: the connections that are meant; `ms`: no longer than that. */
   readonly first?: { readonly key: string; readonly ids: readonly string[]; readonly links?: readonly string[]; readonly ms: number };
+  /** What is not simply there (`standing.ts`); without it the whole board stands there. */
+  readonly stands?: Stands;
+  /** These have just come, by one step: one after another, within `ms`. Whatever else changes, changes at once. `key`: this occasion. */
+  readonly comes?: { readonly key: string; readonly ids: readonly string[]; readonly ms: number };
 }
+
+/** A thing comes (W12); it goes, or stands back. */
+const COMES_MS = 420; const GOES_MS = 320;
 
 /** W11: one change of board, one level: what is on both travels all the time, the rest has gone at the half, the new comes when it nearly stands. */
 export const TRAVEL_MS = 1500;
@@ -66,10 +76,11 @@ function drawInk(ink: Ink, align: 'l' | 'c' | 'r', w: number): SVGGElement {
  */
 interface Part { readonly e: SVGTextElement; readonly e0: SVGTextElement | null; readonly w: number; readonly w0: number; readonly a: P | null; readonly b: P }
 interface Split { readonly g: SVGGElement; /** Into fewer lines. */ readonly joins: boolean; readonly parts: readonly Part[] }
-interface TextActor { /** When it goes or comes, where that is not the usual time: no word lies on one that travels. */ fade?: readonly [number, number]; /** The colour of its words when another picture came. */ colour?: string; /** A text that only goes or comes: from (to) here, how much nearer or farther. */ readonly far: { readonly o: P; readonly f: number } | null; readonly split: Split | null; readonly g: SVGGElement; readonly old: SVGGElement | null; readonly fresh: SVGGElement | null; readonly q: LaidText; readonly key: string; readonly a: { cx: number; cy: number; f: number; o: number; w: number } | null; readonly b: { cx: number; cy: number; f: number; w: number } | null }
+/** `s0`: how strong a thing was before the change of board; what it is now is asked (`strength`). */
+interface TextActor { readonly s0: number; /** When it goes or comes, where that is not the usual time: no word lies on one that travels. */ fade?: readonly [number, number]; /** The colour of its words when another picture came. */ colour?: string; /** A text that only goes or comes: from (to) here, how much nearer or farther. */ readonly far: { readonly o: P; readonly f: number } | null; readonly split: Split | null; readonly g: SVGGElement; readonly old: SVGGElement | null; readonly fresh: SVGGElement | null; readonly q: LaidText; readonly key: string; readonly a: { cx: number; cy: number; f: number; o: number; w: number } | null; readonly b: { cx: number; cy: number; f: number; w: number } | null }
 /** A line of the form: it goes with its own word (`by`), else with everything around it (`far`). */
-interface RuleActor { readonly id: string; readonly g: SVGElement; readonly leaving: boolean; readonly from0: number; readonly far: { readonly o: P; readonly f: number } | null; readonly by: TextActor | null; readonly ref: { readonly cx: number; readonly cy: number; readonly f: number } | null }
-interface LinkActor { readonly g: SVGGElement; readonly l: LaidLink; readonly line: SVGPathElement; readonly head: SVGPathElement; readonly words: SVGGElement | null; readonly hit: SVGPathElement | null; readonly from: readonly [Rect, Rect] | null; readonly to: readonly [Rect, Rect] | null; readonly was: LaidLink | null; readonly wasFrom: readonly [Rect, Rect] | null; readonly wasTo: readonly [Rect, Rect] | null; readonly leaving: boolean; /** How strong it was when it began to leave. */ readonly from0: number }
+interface RuleActor { readonly id: string; readonly r: LaidRule; readonly g: SVGElement; readonly leaving: boolean; readonly from0: number; readonly far: { readonly o: P; readonly f: number } | null; readonly by: TextActor | null; readonly ref: { readonly cx: number; readonly cy: number; readonly f: number } | null }
+interface LinkActor { readonly s0: number; readonly g: SVGGElement; readonly l: LaidLink; readonly line: SVGPathElement; readonly head: SVGPathElement; readonly words: SVGGElement | null; readonly hit: SVGPathElement | null; readonly from: readonly [Rect, Rect] | null; readonly to: readonly [Rect, Rect] | null; readonly was: LaidLink | null; readonly wasFrom: readonly [Rect, Rect] | null; readonly wasTo: readonly [Rect, Rect] | null; readonly leaving: boolean; /** How strong it was when it began to leave. */ readonly from0: number }
 
 export interface EngineHooks {
   readonly onView: (roamed: boolean) => void;
@@ -92,6 +103,10 @@ export class SchemeEngine {
   private readonly loose = new Map<string, { readonly a: TextActor; readonly split: Split }>();
   private readonly traces = new Map<MoveStep, SVGElement>();
   private state: SchemeState = {};
+  /** Another board has come and nothing has been told about it yet. */
+  private entered = false;
+  /** How strong everything shall be (1: there), and what is still on its way to that. `t0` null: waits until the board stands. */
+  private wants = new Map<string, number>(); private readonly seeing = new Map<string, { readonly from: number; readonly to: number; t0: number | null; readonly after: number; readonly ms: number }>();
   /** The reader moved the view: it stays where they put it. */
   roamed = false;
   /** The signs of the author's work: new, changed, a gap, not said here. Nobody else sees them. */
@@ -133,6 +148,7 @@ export class SchemeEngine {
     const [aw, ah] = [w * f, h * f];
     this.all = { x: Math.min((laid.w - aw) / 2, this.home.x), y: laid.h > h + 0.5 ? 0 : (laid.h - ah) / 2, w: aw, h: ah };
     const samePicture = before !== null && before.scheme.id === scheme.id && before.scheme.form === scheme.form;
+    if (before === null || before.scheme.id !== scheme.id) { this.seeing.clear(); this.entered = true; }
     if (samePicture && this.roamed) this.view = clampBox(this.all, { ...view0, h: view0.w * (ah / aw) }, MAX_ZOOM); else { this.view = this.home; this.roamed = false; }
     this.flight = null;
     const next: Side = { scheme, laid };
@@ -152,14 +168,14 @@ export class SchemeEngine {
   }
 
   /** Where every text is at this moment (also in the middle of a movement). */
-  private present(): { texts: Map<string, { cx: number; cy: number; f: number; o: number; w: number }>; blocks: Map<string, Rect>; actors: readonly TextActor[]; links: readonly LinkActor[]; shown: number } {
+  private present(): { texts: Map<string, { cx: number; cy: number; f: number; o: number; w: number }>; blocks: Map<string, Rect>; actors: readonly TextActor[]; links: readonly LinkActor[]; shown: number; seen: ReadonlyMap<string, number> } {
     const texts = new Map<string, { cx: number; cy: number; f: number; o: number; w: number }>();
     for (const a of this.texts) if (a.b !== null) { texts.set(a.q.id, this.where(a, this.at)); a.colour = colourOf(a); }
     const blocks = new Map<string, Rect>();
     for (const [id, r] of this.side!.laid.boxes) blocks.set(id, this.blockNow.get(id)?.(this.at) ?? r);
     /* what was still on its way out goes on from there */
-    if (this.at < 1) for (const a of this.texts) if (a.b === null) { const w = this.where(a, this.at); if (w.o > 0.04) texts.set(`<${a.q.id}`, w); }
-    return { texts, blocks, actors: this.texts, links: this.links, shown: this.at >= 1 ? 1 : this.morph?.level === 'reduced' ? this.at : glide(part(this.at, COME[0], COME[1])) };
+    if (this.at < 1) for (const a of this.texts) if (a.b === null) { const w = this.where(a, this.at); const o = w.o * a.s0; if (o > 0.04) texts.set(`<${a.q.id}`, { ...w, o }); }
+    return { texts, blocks, actors: this.texts, links: this.links, seen: new Map([...this.wants.keys()].map((k) => [k, this.strength(k)])), shown: this.at >= 1 ? 1 : this.morph?.level === 'reduced' ? this.at : glide(part(this.at, COME[0], COME[1])) };
   }
   private blockNow = new Map<string, (t: number) => Rect>();
 
@@ -200,7 +216,7 @@ export class SchemeEngine {
       const g = el('g', textClass(a.q, 'is-leaving')); g.dataset.id = a.q.of;
       const inner = drawText(a.q); g.append(inner); this.layers.texts.append(g);
       if (a.b !== null && old.side.laid.opens.has(a.q.id)) inner.append(chevron(a.q, old.side.laid.opens.get(a.q.id)!, old.side.laid.unit));
-      this.texts.push({ far: a.b === null ? a.far : leaves, split: null, g, old: inner, fresh: null, q: a.q, key: a.key, a: { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: null });
+      this.texts.push({ s0: a.b === null ? 1 : this.strengthIn(old.seen, keyOf(a.q)), far: a.b === null ? a.far : leaves, split: null, g, old: inner, fresh: null, q: a.q, key: a.key, a: { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: null });
     }
     for (const q of laid.texts) {
       const g = el('g', textClass(q)); if (q.of !== '') { g.dataset.id = q.of; g.dataset.main = q.id === q.of ? '1' : '0'; }
@@ -216,7 +232,7 @@ export class SchemeEngine {
       if (from !== undefined && (!sameInk(from.q.ink, q.ink) || from.q.tone !== q.tone || from.g.classList.contains('is-now'))) { split = this.split(from, q); if (split === null) { was = drawText(from.q); g.append(was); } else { g.append(split.g); fresh.style.display = 'none'; } }
       this.layers.texts.append(g);
       const c = p === undefined ? null : putRect({ x: p.cx, y: p.cy, w: 0, h: 0 });
-      this.texts.push({ far: p === undefined ? comes : null, split, g, old: was, fresh, q, key: textKey(scheme, q), a: p === undefined || c === null ? null : { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: { cx: q.x + q.w / 2, cy: q.y + q.h / 2, f: q.ink.size, w: q.w } });
+      this.texts.push({ s0: from === undefined ? 1 : this.strengthIn(old!.seen, keyOf(from.q)), far: p === undefined ? comes : null, split, g, old: was, fresh, q, key: textKey(scheme, q), a: p === undefined || c === null ? null : { cx: c.x, cy: c.y, f: p.f * z, o: p.o, w: p.w }, b: { cx: q.x + q.w / 2, cy: q.y + q.h / 2, f: q.ink.size, w: q.w } });
     }
     if (old !== null && level === 'full') this.makeRoom();
     /* the lines of the form: with the word they belong to, else with everything around them */
@@ -227,29 +243,30 @@ export class SchemeEngine {
       this.layers.rules.prepend(g);
       const id = owner(r.id, old.side.laid);
       const by = id === undefined ? undefined : byText.get(`<${id}`) ?? this.texts.find((a) => a.b !== null && pairs.texts.get(a.q.id) === id);
-      this.rules.push({ id: r.id, g, leaving: true, from0: old.shown, far: leaves, by: by?.a == null ? null : by, ref: by?.a ?? null });
+      this.rules.push({ id: r.id, r, g, leaving: true, from0: old.shown * this.strengthIn(old.seen, r.id), far: leaves, by: by?.a == null ? null : by, ref: by?.a ?? null });
     }
     for (const r of laid.rules) {
       const g = drawRule(r, u); this.layers.rules.append(g);
       const id = owner(r.id, laid); const by = id === undefined ? undefined : byText.get(id);
-      this.rules.push({ id: r.id, g, leaving: false, from0: 1, far: comes, by: by ?? null, ref: by?.b ?? null });
+      this.rules.push({ id: r.id, r, g, leaving: false, from0: 1, far: comes, by: by ?? null, ref: by?.b ?? null });
     }
     /* lines */
     this.links = [];
     const same2 = old === null || level === 'reduced' ? new Map<string, LaidLink>() : linkPairs(old.side, next, pairs);
     const kept = new Set([...same2.values()].map((l) => l.id));
+    const faint = (k: LinkActor | undefined): number => (k === undefined ? 1 : k.leaving ? 1 : this.strengthIn(old!.seen, k.l.id));
     const pos = (l: LaidLink): LaidLink => ({ ...l, pts: l.pts.map(([x, y]): P => { const q = putRect({ x, y, w: 0, h: 0 }); return [q.x, q.y]; }), unit: l.unit * z, ...(l.label === undefined ? {} : { label: { ...l.label, ...putRect(l.label) } }), ...(l.glyph === undefined ? {} : { glyph: { ...l.glyph, ...(() => { const q = putRect({ x: l.glyph.x, y: l.glyph.y, w: 0, h: 0 }); return { x: q.x, y: q.y }; })(), size: l.glyph.size * z } }) });
     if (old !== null) for (const l0 of old.side.laid.links) {
       if (kept.has(l0.id)) continue;
       const l = pos(l0);
       const end = (id: string): readonly [Rect, Rect] | null => { const n = back.get(id); const a = old.side.laid.boxes.get(id); const b = n === undefined ? undefined : laid.boxes.get(n); if (a === undefined) return null; const r = putRect(a); return b !== undefined ? [r, b] : leaves === null ? null : [r, seenFrom(r, leaves.o, leaves.f)]; };
-      this.links.push(this.link(l, true, end(l0.from), end(l0.to), null, null, null, old.links.find((k) => k.l.id === l0.id)?.was == null ? old.shown : 1));
+      this.links.push(this.link(l, true, end(l0.from), end(l0.to), null, null, null, (old.links.find((k) => k.l.id === l0.id)?.was == null ? old.shown : 1) * faint(old.links.find((k) => k.l.id === l0.id))));
     }
     for (const l of laid.links) {
       const w0 = same2.get(l.id); const w = w0 === undefined ? null : pos(w0);
       const end = (id: string): readonly [Rect, Rect] | null => { const o = pairs.blocks.get(id); const a = o === undefined ? undefined : oldBlock.get(o); const b = laid.boxes.get(id); if (b === undefined) return null; return a !== undefined ? [b, a] : comes === null ? null : [b, seenFrom(b, comes.o, comes.f)]; };
       const wasEnd = (id: string, oid: string): readonly [Rect, Rect] | null => { const b = laid.boxes.get(id); const a = old?.side.laid.boxes.get(oid); return a === undefined || b === undefined ? null : [putRect(a), b]; };
-      this.links.push(this.link(l, false, end(l.from), end(l.to), w, w0 === undefined ? null : wasEnd(l.from, w0.from), w0 === undefined ? null : wasEnd(l.to, w0.to), 1));
+      this.links.push(this.link(l, false, end(l.from), end(l.to), w, w0 === undefined ? null : wasEnd(l.from, w0.from), w0 === undefined ? null : wasEnd(l.to, w0.to), 1, w0 === undefined ? 1 : this.strengthIn(old!.seen, w0.id)));
     }
     /* the signs of the author's work */
     if (this.check) {
@@ -258,7 +275,7 @@ export class SchemeEngine {
     }
   }
 
-  private link(l: LaidLink, leaving: boolean, from: readonly [Rect, Rect] | null, to: readonly [Rect, Rect] | null, was: LaidLink | null, wasFrom: readonly [Rect, Rect] | null, wasTo: readonly [Rect, Rect] | null, from0: number): LinkActor {
+  private link(l: LaidLink, leaving: boolean, from: readonly [Rect, Rect] | null, to: readonly [Rect, Rect] | null, was: LaidLink | null, wasFrom: readonly [Rect, Rect] | null, wasTo: readonly [Rect, Rect] | null, from0: number, s0 = 1): LinkActor {
     const g = el('g', `sch-link is-${l.sign}${leaving ? ' is-leaving' : ''}${l.id.startsWith('r:') ? ' is-own' : ''}`); g.dataset.id = l.id; g.dataset.kind = l.kind;
     const line = el('path', 'sch-line'); const head = el('path', 'sch-head');
     g.append(line, head);
@@ -268,7 +285,7 @@ export class SchemeEngine {
     let hit: SVGPathElement | null = null;
     if (!leaving && l.id.startsWith('l:')) { hit = el('path', 'sch-link-hit', { d: pathOf(l.pts, l.unit * 0.5) }); hit.dataset.id = l.id; g.append(hit); }
     this.layers.links.append(g);
-    return { g, l, line, head, words, hit, from, to, was, wasFrom, wasTo, leaving, from0 };
+    return { s0, g, l, line, head, words, hit, from, to, was, wasFrom, wasTo, leaving, from0 };
   }
 
   /** Where the words of a text are at this moment, also in the middle of a movement. */
@@ -331,7 +348,8 @@ export class SchemeEngine {
       const put = (g: SVGGElement, ink: LaidText) => g.setAttribute('transform', `scale(${(p.f / ink.ink.size).toFixed(4)}) translate(${r2(-ink.w / 2)} ${r2(-ink.h / 2)})`);
       const by = this.shifted.get(a.q.of) ?? this.shifted.get(a.q.of.split('/')[0]!) ?? HERE;
       a.g.setAttribute('transform', `translate(${r2(p.cx + by[0])} ${r2(p.cy + by[1])})`);
-      a.g.style.opacity = p.o >= 1 ? '' : p.o.toFixed(3);
+      const o = p.o * (a.b === null ? a.s0 : t >= 1 || a.a === null ? this.strength(keyOf(q)) : mix(a.s0, this.strength(keyOf(q)), k));
+      a.g.style.opacity = o >= 1 ? '' : o.toFixed(3);
       if (a.fresh !== null) put(a.fresh, q);
       if (a.b !== null) for (const s of a.g.querySelectorAll<SVGGElement>(':scope > .sch-open')) {
         const gone = s.classList.contains('is-gone');
@@ -365,8 +383,9 @@ export class SchemeEngine {
       } else if (a.old !== null) put(a.old, q);
     }
     for (const r of this.rules) {
-      const o = r.leaving ? leave * r.from0 : come;
+      const o = r.leaving ? leave * r.from0 : come * this.strength(r.id);
       r.g.style.opacity = o >= 1 ? '' : o.toFixed(3);
+      if (!r.leaving && r.r.steps !== undefined) this.along(r.g, r.r, r.r.steps);
       if (t >= 1 || plain) { const by = this.shifted.get(r.id); if (by === undefined) r.g.removeAttribute('transform'); else r.g.setAttribute('transform', `translate(${r2(by[0])} ${r2(by[1])})`); continue; }
       if (r.by !== null && r.ref !== null) { const p = this.where(r.by, t); r.g.setAttribute('transform', `translate(${r2(p.cx)} ${r2(p.cy)}) scale(${(p.f / r.ref.f).toFixed(4)}) translate(${r2(-r.ref.cx)} ${r2(-r.ref.cy)})`); }
       else if (r.far !== null) { const f = mix(1, r.far.f, r.leaving ? k : 1 - k); const [x, y] = r.far.o; r.g.setAttribute('transform', `translate(${r2(x)} ${r2(y)}) scale(${f.toFixed(4)}) translate(${r2(-x)} ${r2(-y)})`); }
@@ -383,7 +402,8 @@ export class SchemeEngine {
         continue;
       }
       const g = this.grownBy.get(a.l.id) ?? 1;
-      if (t >= 1) { a.g.style.opacity = ''; paint(a, a.l.pts, g, [0, 0]); continue; }
+      const s1 = this.strength(a.l.id);
+      if (t >= 1) { a.g.style.opacity = s1 >= 1 ? '' : s1.toFixed(3); paint(a, a.l.pts, g, [0, 0]); continue; }
       const f = (x: Ends): Ends => (x === null || plain ? null : [x[0], mixRect(x[1], x[0], k)]);
       const [s, e] = [f(a.from), f(a.to)];
       const now = attached(a.l.pts, s, e);
@@ -392,10 +412,11 @@ export class SchemeEngine {
         const old = attached(a.was.pts, w(a.wasFrom), w(a.wasTo));
         const n = 28;
         const [p, q] = [resample(old, n), resample(now, n)];
-        a.g.style.opacity = '';
+        const o = mix(a.s0, s1, k);
+        a.g.style.opacity = o >= 1 ? '' : o.toFixed(3);
         paint(a, p.map((x, i): P => [mix(x[0], q[i]![0], k), mix(x[1], q[i]![1], k)]), 1, null);
         if (a.words !== null) a.words.style.opacity = come.toFixed(3);
-      } else { a.g.style.opacity = come.toFixed(3); if (come > 0) paint(a, now, 1, drift(a.l, s, e)); }
+      } else { a.g.style.opacity = (come * s1).toFixed(3); if (come > 0) paint(a, now, 1, drift(a.l, s, e)); }
     }
     this.layers.signs.style.opacity = come >= 1 ? '' : come.toFixed(3);
     if (t >= 1 && this.morph !== null) {
@@ -421,7 +442,13 @@ export class SchemeEngine {
     this.frame = 0;
     const now = performance.now();
     if (this.morph !== null) { this.at = Math.min(1, (now - this.morph.t0) / this.morph.ms); this.draw(); }
-    if (this.play !== null && this.morph === null) {
+    /* nothing comes while the picture still travels */
+    const waits = this.flight !== null && this.state.comes !== undefined;
+    if (this.seeing.size > 0 && this.morph === null) {
+      for (const [id, x] of this.seeing) { if (x.t0 === null) { if (waits) continue; x.t0 = now; } if (now - x.t0 >= x.after + x.ms) this.seeing.delete(id); }
+      if (this.play === null) this.draw();
+    }
+    if (this.play !== null && this.morph === null && !(waits && this.play.t0 === null)) {
       this.play.t0 ??= now;
       const k = Math.min(1, (now - this.play.t0) / this.play.ms);
       if (k >= 1) this.rest(); else this.played(k);
@@ -434,7 +461,7 @@ export class SchemeEngine {
     }
     this.tick();
   };
-  private tick(): void { if (this.frame === 0 && (this.morph !== null || this.flight !== null || this.play !== null)) this.frame = requestAnimationFrame(this.step); }
+  private tick(): void { if (this.frame === 0 && (this.morph !== null || this.flight !== null || this.play !== null || this.seeing.size > 0)) this.frame = requestAnimationFrame(this.step); }
 
   /* -- the view ------------------------------------------------------------------------------------------------------------------- */
 
@@ -490,9 +517,54 @@ export class SchemeEngine {
 
   setState(s: SchemeState, level: MotionLevel): void {
     const first = s.first; const again = this.state.first?.key === first?.key;
+    const came = this.state.comes?.key !== s.comes?.key;
     this.state = s;
     if (!again) { this.rest(); if (first !== undefined && level === 'full') this.begin(first); }
+    this.stand(came ? s.comes : undefined, level);
     this.apply();
+  }
+
+  /* -- there, standing back, gone --------------------------------------------------------------------------------------------------- */
+
+  private strengthIn(map: ReadonlyMap<string, number>, key: string): number { return map.get(key) ?? 1; }
+  /** How strong a thing is at this moment. */
+  private strength(key: string): number {
+    const x = this.seeing.get(key);
+    if (x === undefined) return this.wants.get(key) ?? 1;
+    return mix(x.from, x.to, x.t0 === null ? 0 : glide(Math.max(0, Math.min(1, (performance.now() - x.t0 - x.after) / x.ms))));
+  }
+  /** What a state asks of everything on this board. */
+  private wanted(stands: Stands | undefined): Map<string, number> { return this.side === null ? new Map() : strengths(this.side.scheme, this.side.laid, this.book, stands); }
+  private stand(comes: SchemeState['comes'], level: MotionLevel): void {
+    if (this.side === null) return;
+    const next = this.wanted(this.state.stands);
+    /* on a board one has just come to, what this step brings was not there before */
+    if (this.entered) { this.entered = false; this.seeing.clear(); this.wants = comes === undefined ? next : this.wanted(new Map([...(this.state.stands ?? []), ...comes.ids.map((id) => [id, 'notYet'] as const)])); this.draw(); }
+    const keys = new Set([...this.wants.keys(), ...next.keys()]);
+    const changed = [...keys].flatMap((key) => { const to = next.get(key) ?? 1; const from = this.strength(key); const now = this.seeing.get(key); return (now?.to ?? from) === to && now === undefined ? [] : [{ key, from, to, same: now?.to === to }]; });
+    if (level !== 'full' || this.morph !== null && comes === undefined) { this.seeing.clear(); this.wants = next; if (changed.length > 0) this.draw(); return; }
+    const after = comes === undefined ? null : turns(this.side.laid, comes, this.play?.steps ?? [], this.play?.ms ?? 0);
+    for (const { key, from, to, same } of changed) {
+      const x = this.seeing.get(key);
+      /* what is on its way goes on; what still waited comes now */
+      if (same && x !== undefined) { if (x.t0 === null || performance.now() - x.t0 < x.after) this.seeing.set(key, { ...x, t0: null, after: 0 }); continue; }
+      this.seeing.set(key, { from, to, t0: null, after: to > from ? after?.get(key) ?? 0 : 0, ms: to > from && after?.has(key) === true ? COMES_MS : GOES_MS });
+    }
+    this.wants = next;
+    if (this.seeing.size > 0 && this.morph === null) this.draw();
+    this.tick();
+  }
+  /** A line that leads from one thing to the next: drawn as far as they are there. */
+  private along(g: SVGElement, r: LaidRule, steps: readonly string[]): void {
+    let end = 0;
+    steps.forEach((id, i) => {
+      const s = this.strength(id);
+      if (s <= 0) return;
+      const to = lengthOf(r.pts.slice(0, 2 * i + 2)); const x = this.seeing.get(id);
+      end = Math.max(end, x !== undefined && x.from === 0 ? mix(end, to, s / x.to) : to);
+    });
+    const whole = lengthOf(r.pts);
+    g.setAttribute('d', end <= 0 ? '' : pathOf(end >= whole - 0.01 ? r.pts : grown(r.pts, end / whole), 0));
   }
 
   /* -- a form moves (W12) ----------------------------------------------------------------------------------------------------------- */
@@ -569,9 +641,14 @@ export class SchemeEngine {
       const never = s.never?.has(id) === true;
       c.toggle('is-never', never);
       c.toggle('is-away', s.only === true && never);
+      const want = this.wants.get(id) ?? 1;
+      c.toggle('is-empty', want === 0); c.toggle('is-back', want === QUIET);
     }
   }
 }
+
+/** Under which name its strength is kept: the thing it belongs to, or itself. */
+const keyOf = (q: LaidText): string => (q.of === '' ? q.id : q.of);
 
 /** The small sign that a thing opens, in the coordinates of its words: it goes wherever they go. */
 function chevron(q: LaidText, at: P, u: number): SVGGElement {

@@ -961,6 +961,11 @@ under „See what lies here for everyone".
   (only a name) takes the one missing path with that name; with two such paths it is left out.
 - **Into a public area** nothing goes that a visitor may not receive („What a visitor sees"): it is held aside in the
   narrowest circle of the set that is not public.
+- **While it runs** (2027-01-02): every part of the app the run needs is loaded before the first write; if one cannot be had,
+  this is said and nothing is written. The copies for the AI link wait until the whole run is over (`aiWait.ts`:
+  `beforeCopies`, `copyLater`); before, they were made in the middle of it and asked for the words of three languages.
+  When a run stops, the page says what is saved, what is begun and what is missing, with one button that goes on with the
+  same files (`SetStopped`, `StoppedView`); the technical line is folded.
 - **Again, broken off, undo**: importing the same file again changes nothing (an addition without id is matched to the one
   already there, `pinAdditions`). A broken-off import is run again: what is saved stays, the rest follows, file by file. The
   same file after an import without files and links adds only what is missing. One undo for the whole set

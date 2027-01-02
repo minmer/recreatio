@@ -18,6 +18,7 @@ import { LIMITS_MB } from '../../../cogita/media/fileLimit';
 import { spaceNeed, useLibrarySpace } from '../../../library/uploadRun';
 
 import { useT } from '../../../core/i18n';
+import { useKeepPage } from '../../../core/useKeepPage';
 import type { LibraryImportPlan } from '../../../library/libraryJson';
 import { kindOf } from '../../../library/libraryKinds';
 import type { LibraryStore } from '../../../library/libraryStore';
@@ -57,6 +58,7 @@ export function PackagePanel({ store, plan, writes, publicArea = false }: Packag
   const [stage, setStage] = useState<string | null>(null);
   const [done, setDone] = useState<{ lines: readonly string[]; warnings: readonly string[] } | null>(null);
   const [drag, setDrag] = useState(false);
+  useKeepPage(pack !== null || stage !== null);
   const input = useRef<HTMLInputElement>(null);
   /* 2026-12-25 — links without a target are listed, and importing waits for a tick (`library/MissingLinks.tsx`). */
   const gate = useMissingGate(publicArea);

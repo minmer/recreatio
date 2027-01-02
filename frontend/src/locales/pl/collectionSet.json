@@ -82,8 +82,22 @@
       "few": "{count} odnośniki straciły cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz.",
       "many": "{count} odnośników straciło cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz.",
       "other": "{count} odnośnika straciło cel od czasu podglądu ({list}). Zobacz podgląd jeszcze raz."
-    },
-    "stopped": "Import się zatrzymał: {reason} To, co zapisane, zostaje. Zaimportuj ten sam zestaw jeszcze raz, a import ruszy od tego miejsca."
+    }
+  },
+  "stop": {
+    "nothing": "Nic nie zostało zapisane.",
+    "partly": "Nie wszystko jest jeszcze zapisane.",
+    "saved": "Zapisane: {list}.",
+    "half": "W „{name}” teksty są zapisane, ale jeszcze nie wszystkie pliki.",
+    "left": "Jeszcze niezapisane: {list}.",
+    "goOn": "Kontynuuj",
+    "reload": "Wczytaj nową wersję",
+    "technical": "Szczegóły techniczne",
+    "why": {
+      "part": "Nie udało się wczytać części aplikacji. Albo na chwilę zabrakło sieci, albo jest już nowa wersja. Kontynuuj; jeśli to nie pomoże, wczytaj nową wersję i wybierz te same pliki jeszcze raz.",
+      "net": "Na chwilę zabrakło połączenia.",
+      "other": "Serwis nie odpowiedział tak, jak powinien. Kontynuuj za chwilę."
+    }
   },
   "part": {
     "library": "Bibliotheca",

@@ -29,7 +29,11 @@ export type Sort =
   /** A class (a whole number from 0 to 99), and the first calendar year of a school year. */
   | 'class' | 'year'
   /** At which depth of the regions a region is one city in the town view: a whole number from 1 to 9. */
-  | 'level';
+  | 'level'
+  /** A sentence stands above: `true` to the end of the slide, or for how many sentences. */
+  | 'above'
+  /** The picture of a slide: the name of one of the tower, or `{ "board": … }`. */
+  | 'picture';
 
 export interface FieldSpec {
   readonly sort: Sort | NodeSpec;
@@ -49,8 +53,12 @@ export interface NodeSpec {
 
 const NAMED: Readonly<Record<string, FieldSpec>> = { name: { sort: 'name', must: true }, was: { sort: 'name' } };
 
+/** One sentence. What it touches is named as in the picture. */
+export const SAYING: NodeSpec = { key: 'saying', fields: { text: { sort: 'words', must: true }, show: { sort: 'names' }, hide: { sort: 'names' }, back: { sort: 'names' }, highlight: { sort: 'names' }, above: { sort: 'above' } } };
+export const PICTURE: NodeSpec = { key: 'picture', fields: { ...NAMED, board: { sort: 'any' } } };
 export const SLIDE: NodeSpec = {
-  key: 'slide', fields: { ...NAMED, text: { sort: 'words' }, drawing: { sort: 'any', clear: true }, image: { sort: { key: 'image', fields: { alt: { sort: 'words' } } }, clear: true }, groups: { sort: 'refs' } }
+  key: 'slide', fields: { ...NAMED, text: { sort: 'words' }, drawing: { sort: 'any', clear: true }, image: { sort: { key: 'image', fields: { alt: { sort: 'words' } } }, clear: true },
+    groups: { sort: 'refs' }, picture: { sort: 'picture', clear: true }, says: { sort: SAYING, list: true, clear: true } }
 };
 export const ENTRANCE: NodeSpec = { key: 'entrance', fields: { ...NAMED, title: { sort: 'words', clear: true }, needs: { sort: 'refs' }, slides: { sort: SLIDE, list: true } } };
 export const GROUP: NodeSpec = { key: 'group', fields: { ...NAMED, title: { sort: 'words' } } };
@@ -61,12 +69,12 @@ export const QUESTION: NodeSpec = {
 export const BRIDGE: NodeSpec = { key: 'bridge', fields: { ...NAMED, to: { sort: 'ref' }, slides: { sort: SLIDE, list: true } } };
 export const REST: NodeSpec = { key: 'rest', fields: { on: { sort: 'text', must: true }, place: { sort: 'text' }, role: { sort: 'text' } } };
 const REMOVE_IN_TOWER: NodeSpec = {
-  key: 'removeInTower', fields: { questions: { sort: 'names' }, groups: { sort: 'names' }, slides: { sort: 'names' }, entrances: { sort: 'names' }, bridges: { sort: 'names' } }
+  key: 'removeInTower', fields: { questions: { sort: 'names' }, groups: { sort: 'names' }, slides: { sort: 'names' }, entrances: { sort: 'names' }, bridges: { sort: 'names' }, pictures: { sort: 'names' } }
 };
 export const TOWER: NodeSpec = {
   key: 'tower',
   fields: {
-    name: { sort: 'newName', must: true }, was: { sort: 'name' }, title: { sort: 'words' }, minutes: { sort: 'count' }, slides: { sort: SLIDE, list: true }, entrances: { sort: ENTRANCE, list: true },
+    name: { sort: 'newName', must: true }, was: { sort: 'name' }, title: { sort: 'words' }, minutes: { sort: 'count' }, pictures: { sort: PICTURE, list: true }, slides: { sort: SLIDE, list: true }, entrances: { sort: ENTRANCE, list: true },
     groups: { sort: GROUP, list: true }, questions: { sort: QUESTION, list: true }, bridges: { sort: BRIDGE, list: true }, rests: { sort: REST, list: true }, remove: { sort: REMOVE_IN_TOWER }
   }
 };

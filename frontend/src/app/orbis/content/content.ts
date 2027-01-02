@@ -187,6 +187,22 @@ export interface SkeletonFile { readonly v: 1; readonly regions: Readonly<Record
 
 /* -- The content: loaded on entering ---------------------------------------------------------------------- */
 
+/**
+ * One sentence of a slide that is told, and what happens in the picture with it. The words and the names are those of
+ * every board that is built up (`pages/motion/scene/scheme/standing.ts`): an item, `item/element`, `l:connection`.
+ * `above`: it is lifted into the picture, to the end of the slide or for so many sentences (itself counted).
+ */
+export interface Saying {
+  readonly text: Words;
+  readonly show?: readonly string[];
+  readonly hide?: readonly string[];
+  readonly back?: readonly string[];
+  readonly highlight?: readonly string[];
+  readonly above?: true | number;
+}
+/** A picture several slides of a tower use: written once, named by them. `board`: structure only, never positions. */
+export interface PictureContent { readonly n: number; readonly name: string; readonly board: Readonly<Record<string, unknown>> }
+
 /** A picture on a slide: a sealed file of the collection, or a drawing/graphic as JSON (`cogita/SlideDrawing.tsx`). */
 export interface Slide {
   readonly n: number;
@@ -197,6 +213,10 @@ export interface Slide {
   readonly groups?: readonly GroupId[];
   readonly drawing?: unknown;
   readonly image?: { readonly file: string; readonly mime: string; readonly alt: Words };
+  /** The sentences, where the slide is told. `text` is then made from them (`content/says.ts`) and never written by hand. */
+  readonly says?: readonly Saying[];
+  /** What the sentences speak about: a picture of the tower by name (this layer's first, then those beneath), or one of its own. */
+  readonly picture?: string | { readonly board: Readonly<Record<string, unknown>> };
 }
 
 export interface EntranceContent { readonly n: number; readonly name: string; readonly title?: Words; readonly needs: readonly TowerId[]; readonly slides: readonly Slide[] }
@@ -226,6 +246,7 @@ export interface TowerContent {
   readonly groups: readonly GroupContent[];
   readonly questions: readonly QuestionContent[];
   readonly bridges: readonly BridgeContent[];
+  readonly pictures?: readonly PictureContent[];
   /** What the tower rests on: entries of a Lexicon (terms, thoughts), passages of the Bibliotheca. */
   readonly rests?: readonly { readonly on: string; readonly place?: string; readonly role?: string }[];
 }

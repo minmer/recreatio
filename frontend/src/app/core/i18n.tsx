@@ -22,7 +22,7 @@
  */
 
 import { fetchPart } from './missingPart';
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 export type Lang = 'en' | 'de' | 'pl';
 export const LANGS: readonly Lang[] = ['en', 'de', 'pl'];
@@ -77,7 +77,7 @@ export function registerLang(lang: Lang, files: Record<string, Dictionary>): voi
    * More words of a language that is there already belong to a chunk nobody has seen yet: what stands on the screen says the same as before.
    * A new `t` for all of it would start every effect that depends on `t` again (lists asked twice, a form being filled in set back).
    */
-  if (!had || P.source === null || (W.__recreatioMisses?.size ?? 0) > 0) notify();
+  if (!had || P.source === null || P.short === true || (W.__recreatioMisses?.size ?? 0) > 0) { P.short = false; notify(); }
 }
 
 /** Wer die Dateien einer Sprache holt (`src/locales/index.ts`). */
@@ -86,14 +86,22 @@ export function setLangLoader(loader: (lang: Lang) => Promise<Record<string, Dic
 }
 
 export const langLoaded = (lang: Lang): boolean => S.dicts[lang] !== undefined;
+/** Loaded, with the words of everything opened so far. */
+export const langReady = (lang: Lang): boolean => langLoaded(lang) && (P.source === null || missing(lang).length === 0);
+/** This language stands on the screen beside the one of the view: what is opened next gives its words a moment. */
+export const noteSpoken = (lang: Lang): void => { (P.spoken ??= new Set()).add(lang); };
 
 /* -- A build loads the words in parts (vite.words.ts) ------------------------ */
 
 type WordsSource = (lang: Lang, part: string) => Promise<Record<string, Dictionary>>;
 interface Parts {
   source: WordsSource | null;
-  /** The languages somebody asked for: every chunk opened waits for its words in all of them. */
+  /** The languages somebody asked for: the words of every chunk opened are fetched in all of them, but only the language on the screen holds it up. */
   asked: Set<Lang>;
+  /** Languages that stood somewhere on the screen beside the one of the view (the words of a base, a part of a page). */
+  spoken?: Set<Lang>;
+  /** A text was said in another language because its words were not here yet: when they come, it is drawn again. */
+  short?: boolean;
   done: Partial<Record<Lang, Set<string>>>;
   pending: Map<string, Promise<Record<string, Dictionary>>>;
 }
@@ -110,14 +118,29 @@ const P: Parts = (W.__recreatioParts ??= { source: null, asked: new Set(), done:
 
 const missing = (lang: Lang): string[] => [...new Set(W.__recreatioWords ?? [])].filter((part) => !P.done[lang]?.has(part));
 
-async function fillWords(lang: Lang): Promise<void> {
+/** Another language comes beside everything else, a few files at a time: a whole one is some 150 files, and a burst is refused. */
+const LANE = 4;
+let running = 0;
+const queue: (() => void)[] = [];
+async function inLane<R>(run: () => Promise<R>): Promise<R> {
+  if (running >= LANE) await new Promise<void>((r) => { queue.push(r); }); else running += 1;
+  try { return await run(); } finally { const next = queue.shift(); if (next === undefined) running -= 1; else next(); }
+}
+
+/** What the screen speaks. Before the first words are asked for (the start) nothing is waited for. */
+const onScreen = (): Lang[] => [...new Set([S.app, ...(S.here == null ? [] : [S.here])])].filter((lang) => P.asked.has(lang));
+
+/** The words of a language: all that is missing, or only those of `only` (the chunk that waits for them). */
+async function fillWords(lang: Lang, only?: readonly string[]): Promise<void> {
   const source = P.source!;
-  for (let parts = missing(lang); parts.length > 0 || !langLoaded(lang); parts = missing(lang)) {
+  const some = langLoaded(lang) ? only : undefined;
+  const needs = (): string[] => (some === undefined ? missing(lang) : [...new Set(some)].filter((part) => !P.done[lang]?.has(part)));
+  for (let parts = needs(); parts.length > 0 || !langLoaded(lang); parts = needs()) {
     const got = await Promise.all(parts.map((part) => {
       const key = `${lang}/${part}`;
       let one = P.pending.get(key);
       if (one === undefined) {
-        one = source(lang, part);
+        one = onScreen().includes(lang) ? source(lang, part) : inLane(() => source(lang, part));
         P.pending.set(key, one);
         one.catch(() => P.pending.delete(key));
       }
@@ -131,13 +154,22 @@ async function fillWords(lang: Lang): Promise<void> {
   }
 }
 
+/** How long a part waits for a language that stands beside the view's own, ms. */
+const NEAR_MS = 2500;
+
 export function setWordsSource(source: WordsSource): void {
   P.source = source;
   W.__recreatioImport = <M,>(parts: readonly string[], load: () => Promise<M>): Promise<M> => {
     (W.__recreatioWords ??= []).push(...parts);
-    return fetchPart(() => {
-      const wait = [...P.asked].filter((lang) => missing(lang).length > 0);
-      return wait.length === 0 ? load() : Promise.all(wait.map(fillWords)).then(load);
+    return fetchPart(async () => {
+      const screen = onScreen();
+      const behind = [...P.asked].filter((lang) => !screen.includes(lang) && missing(lang).length > 0);
+      const beside = behind.map((lang) => ({ lang, filled: fillWords(lang).catch(() => undefined) }));
+      await Promise.all(screen.filter((lang) => !langLoaded(lang) || parts.some((part) => !P.done[lang]?.has(part))).map((lang) => fillWords(lang, parts)));
+      /* A language that stands beside it on the screen gets a moment; without it the text comes in the language of the app. */
+      const near = beside.filter((one) => P.spoken?.has(one.lang));
+      if (near.length > 0) await Promise.race([Promise.all(near.map((one) => one.filled)), new Promise((r) => { setTimeout(r, NEAR_MS); })]);
+      return load();
     });
   };
 }
@@ -146,7 +178,7 @@ export function setWordsSource(source: WordsSource): void {
 export function loadLang(lang: Lang): Promise<void> {
   if (P.source !== null) {
     P.asked.add(lang);
-    if (langLoaded(lang) && missing(lang).length === 0) return Promise.resolve();
+    if (langReady(lang)) return Promise.resolve();
     return fillWords(lang).catch(() => undefined);
   }
   if (langLoaded(lang)) return Promise.resolve();
@@ -311,7 +343,7 @@ export async function takeLangMarks(marks: LangMarks): Promise<void> {
   stamp('app', marks.app.at);
   const lang = initialLang();
   await loadLang(lang);
-  if (langLoaded(lang) && lang !== S.app) setAppLang(lang, false);
+  if (langReady(lang) && lang !== S.app) setAppLang(lang, false);
 }
 
 /**
@@ -357,6 +389,8 @@ const fill = (text: string, params: Params | undefined): string =>
 export function tIn(lang: Lang, key: string, params?: Params): string {
   let msg = find(lang, key);
   let from = lang;
+  /* Its words are still on their way: the language of the app has them. */
+  if (msg === undefined && P.source !== null && lang !== S.app) { msg = find(S.app, key); if (msg !== undefined) { from = S.app; P.short = true; } }
   if (msg === undefined && lang !== DEFAULT_LANG) { msg = find(DEFAULT_LANG, key); from = DEFAULT_LANG; }
   if (msg === undefined) { if (P.source !== null && langLoaded(lang)) (W.__recreatioMisses ??= new Set()).add(key); return key; }
   if (typeof msg !== 'string') {
@@ -425,9 +459,13 @@ export function LangScope({ lang, section, main = false, bare = false, children 
   const wanted = (isLang(lang) ? lang : null) ?? own ?? parent;
   const [, bump] = useState(0);
   useEffect(() => {
-    if (!langLoaded(wanted)) void loadLang(wanted).then(() => bump((n) => n + 1));
+    if (!langReady(wanted)) void loadLang(wanted).then(() => bump((n) => n + 1));
   }, [wanted]);
-  const now = langLoaded(wanted) ? wanted : parent;
+  /* Once it stands here it stays, also while a chunk brings more words. */
+  const stood = useRef<Lang | null>(null);
+  if (langReady(wanted)) stood.current = wanted;
+  const now = stood.current === wanted ? wanted : parent;
+  noteSpoken(now);
   const whole = main || section !== undefined;
   /* Schon beim Zeichnen: die Kinder rechnen ihre Texte gleich danach. Der Effekt räumt auf und sagt es denen daneben (`LangHere`). */
   if (whole) { S.here = now; S.picked = own; }

@@ -34,6 +34,7 @@ export * as H from '${app}library/heldAside';
 export * as W from '${app}scriptorium/workshop/workshopModel';
 export * as A from '${app}library/additions';
 export * as P from '${app}scriptorium/sermons/page/pageWork';
+export * as Q from '${app}library/aiWait';
 export { itemsFromLines } from '${app}library/AdditionEditor';
 export { saveTogether } from '${app}library/libraryStore';
 export { statementOf } from '${app}library/circles';
@@ -46,7 +47,7 @@ await build({
   outfile: join(workspace, 'entry.mjs'), define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
 });
 globalThis.BroadcastChannel = undefined;
-const { R, U, F, S, V, H, W, A, P, itemsFromLines, saveTogether, statementOf, CogitaLibrary, zipStore } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+const { Q, R, U, F, S, V, H, W, A, P, itemsFromLines, saveTogether, statementOf, CogitaLibrary, zipStore } = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 
 let checks = 0;
 const ok = (cond, what) => { assert.ok(cond, what); checks += 1; };
@@ -266,13 +267,37 @@ const home = place();
   eq(itemsFromLines('corrections', left.corrections, ''), left.corrections, 'form: corrections, which are no lines, are not lost');
 }
 
+/* == the parts of the app are there before anything is written ========================================================================= */
+{
+  const there = place();
+  const first = await R.previewSet(whole, there);
+  there.ready = async () => { throw new Error('words pl ab12: 404'); };
+  let why = null;
+  await assert.rejects(() => R.runSet(whole, first, there, quiet), (e) => { why = e; return e instanceof R.SetStopped; });
+  ok(there.made.size === 0 && why.reached.saved.length === 0 && why.reached.half === null && why.reached.left.length === 3, 'a part of the app is missing at the start: nothing is made, nothing is written, and it says so');
+}
+
+/* == the copies for the assistant wait ================================================================================================== */
+{
+  const there = place();
+  const seen = [];
+  there.ready = async () => { ok(Q.importRuns() && Q.copyLater('one', () => { seen.push('first'); }) && Q.copyLater('one', () => { seen.push('last'); }), 'copies: while a run goes on they are only noted'); };
+  const first = await R.previewSet(whole, there);
+  const say = () => { ok(seen.length === 0, 'copies: none in the middle of the run'); };
+  await R.runSet(whole, first, there, say);
+  await new Promise((r) => { setTimeout(r, 5); });
+  eq([seen, Q.importRuns(), Q.copyLater('two', quiet)], [['last'], false, false], 'copies: afterwards once per collection; without a run at once');
+}
+
 /* == broken off, continued, taken back, again ========================================================================================= */
 {
   const there = place();
   const first = await R.previewSet(whole, there);
   const make = there.create;
+  let why = null;
   there.create = async (c, p) => { const s = await make(c, p); if (c === 'me') s.breakAt = 0; return s; };
-  await assert.rejects(() => R.runSet(whole, first, there, quiet), (e) => e instanceof R.SetStopped && e.message.includes('network'));
+  await assert.rejects(() => R.runSet(whole, first, there, quiet), (e) => { why = e; return e instanceof R.SetStopped && e.message.includes('network'); });
+  eq([why.reached.saved.length, why.reached.half, why.reached.left], [2, 'Only me · Scriptorium', []], 'broken off: it says what is saved and where files are missing');
   const mine = at(there, 'me', 'scriptorium');
   ok(fileCount(there) === 2 && mine.all().some((e) => e.kind === 'addition'), 'broken off: what was saved and uploaded stays');
   mine.breakAt = undefined;

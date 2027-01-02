@@ -7,6 +7,7 @@
  *   home       there is one main board; from one board to another the way leads out to the nearest common one and in again
  *   one way    out (1.5 s) · a short rest · the thing we go into is marked (0.65 s) · in (1.5 s); it is never cut
  *   on time    it begins up to three quarters of its length before the words and may arrive a little after they begin
+ *   speed      these lengths are real seconds: a recording that plays faster gives them more of its own (`rate`, 2027-01-02)
  *   calm       better no change than a hurried one: where the sermon does not stay, the thing is marked where it can already be seen
  * </code>
  */
@@ -35,6 +36,8 @@ export interface Frame {
   readonly mark: readonly string[];
   /** We are on the way: the mark says where to. */
   readonly going?: boolean;
+  /** The stop it belongs to (a way: the one it leads to); -1: before the first. */
+  readonly stop: number;
   /** The passage that is spoken. */
   readonly passage?: string;
   /** The connections it draws on this board. */
@@ -164,7 +167,11 @@ export function flatHomes(roots: readonly string[], look: Look): ReadonlyMap<str
   return out;
 }
 
-export function planWalk(passages: readonly SaidPassage[], roots: readonly string[], look: Look): Plan {
+/** One passage whose board stands fast: where the picture was when the speed changed. */
+export interface Pin { readonly passage: string; readonly trail: readonly Step[] }
+
+/** `rate`: seconds of the recording in one real second. */
+export function planWalk(passages: readonly SaidPassage[], roots: readonly string[], look: Look, rate = 1, pin: Pin | null = null): Plan {
   const there = roots.filter((r) => look(r) !== undefined);
   const first = there[0] ?? passages.flatMap((p) => p.on.map((o) => o.board)).find((b) => look(b) !== undefined);
   if (first === undefined) return { home: [], stops: [] };
@@ -184,13 +191,13 @@ export function planWalk(passages: readonly SaidPassage[], roots: readonly strin
   const stops = facts.map((f, i): Stop => {
     const here = boardOf({ trail });
     const wanted = f.boards.length === 0 || f.boards.includes(here) ? here : f.boards[0]!;
-    if (wanted !== here) {
+    if (pin !== null && pin.passage === f.p.id) trail = pin.trail; else if (wanted !== here) {
       const next = trailTo(trail, wanted, homes, look);
       /* how long the sermon stays there, and whether it comes back at once */
       let last = i; let after: string | null = null;
       for (let k = i + 1; k < facts.length; k += 1) { const b = facts[k]!.boards; if (b.length === 0) continue; if (!b.includes(wanted)) { after = b.includes(here) ? here : b[0]!; break; } last = k; }
       const stays = Math.max(f.p.to, facts[last]!.p.to) - f.p.from;
-      const need = wayOf(trail, next).seconds + STAY + (after === here ? wayOf(next, trail).seconds : 0);
+      const need = (wayOf(trail, next).seconds + STAY + (after === here ? wayOf(next, trail).seconds : 0)) * rate;
       if (stays >= need) trail = next;
     }
     const board = boardOf({ trail });
@@ -205,47 +212,68 @@ export function planWalk(passages: readonly SaidPassage[], roots: readonly strin
 
 /* -- three clocks -------------------------------------------------------------------------------------------------------------------- */
 
-const spoken = (s: Stop, at: number): Frame => ({ at, trail: s.trail, mark: s.mark, passage: s.passage.id, links: s.links, first: s.first });
-const under = (w: Way, at: number): Frame[] => w.moves.map((m) => ({ at: at + m.after, trail: m.trail, mark: m.mark, going: true, links: [] }));
+const spoken = (s: Stop, stop: number, at: number): Frame => ({ at, stop, trail: s.trail, mark: s.mark, passage: s.passage.id, links: s.links, first: s.first });
+const under = (w: Way, stop: number, at: number, rate = 1): Frame[] => w.moves.map((m) => ({ at: at + m.after * rate, stop, trail: m.trail, mark: m.mark, going: true, links: [] }));
 
-/** With the recording. */
-export function walkOf(plan: Plan): Frame[] {
+/** With the recording; `rate`: how fast it plays. `on`: only what comes after this stop, whose words are marked at `marked`, and not before `free`. */
+export function walkOf(plan: Plan, rate = 1, on: { readonly stop: number; readonly marked: number; readonly free: number } | null = null): Frame[] {
   if (plan.home.length === 0) return [];
-  const frames: Frame[] = [{ at: 0, trail: plan.home, mark: [], links: [] }];
-  let trail = plan.home;
-  let free = 0; let marked: number | null = null;
-  for (const s of plan.stops) {
+  const frames: Frame[] = on === null ? [{ at: 0, stop: -1, trail: plan.home, mark: [], links: [] }] : [];
+  let trail = plan.stops[on?.stop ?? -1]?.trail ?? plan.home;
+  let free = on?.free ?? 0; let marked: number | null = on === null || on.stop < 0 ? null : on.marked;
+  plan.stops.forEach((s, i) => {
+    if (on !== null && i <= on.stop) return;
     const way = wayOf(trail, s.trail);
     if (way.moves.length > 0) {
-      const begins = Math.max(free, marked === null ? 0 : marked + HEARD, s.passage.from - way.seconds * EARLY);
-      frames.push(...under(way, begins));
-      free = begins + way.seconds;
+      const begins = Math.max(free, marked === null ? 0 : marked + HEARD * rate, s.passage.from - way.seconds * rate * EARLY);
+      frames.push(...under(way, i, begins, rate));
+      free = begins + way.seconds * rate;
       trail = s.trail;
     }
     marked = Math.max(s.passage.from, free);
     free = marked;
-    frames.push(spoken(s, marked));
-  }
+    frames.push(spoken(s, i, marked));
+  });
   return frames;
+}
+/**
+ * The speed changed at second `at` of the recording: what has begun goes on as it was (a way in its real length), the rest comes from the new
+ * plan, in which the present stop is pinned. `factor`: the new speed over the old one.
+ */
+export function atSpeed(was: readonly Frame[], plan: Plan, rate: number, at: number, factor: number): Frame[] {
+  const now = was[frameAt(was, at)];
+  if (now === undefined) return walkOf(plan, rate);
+  const kept = was.filter((f) => f.stop <= now.stop).map((f) => (f.at <= at ? f : { ...f, at: at + (f.at - at) * factor }));
+  const end = kept[kept.length - 1]!.at;
+  return [...kept, ...walkOf(plan, rate, { stop: now.stop, marked: end, free: Math.max(end, at + 0.05) })];
 }
 
 /** The words of a passage in the walk without sound: how long they are read. */
 export const readingSeconds = (words: string): number => Math.min(10, Math.max(3.4, 1.6 + words.split(/\s+/).filter((w) => w !== '').length * 0.32));
-/** Without sound: the same stops one after another at reading speed, each way in its whole length. */
-export function readWalk(plan: Plan, words: (p: SaidPassage) => string): { readonly passages: readonly SaidPassage[]; readonly frames: readonly Frame[] } {
+/** Without sound: the same stops one after another at reading speed, each way in its whole length; `rate` shortens only the reading. */
+export function readWalk(plan: Plan, words: (p: SaidPassage) => string, rate = 1): { readonly passages: readonly SaidPassage[]; readonly frames: readonly Frame[] } {
   if (plan.home.length === 0) return { passages: [], frames: [] };
-  const frames: Frame[] = [{ at: 0, trail: plan.home, mark: [], links: [] }];
+  const frames: Frame[] = [{ at: 0, stop: -1, trail: plan.home, mark: [], links: [] }];
   let trail = plan.home;
   let at = 1.2;
-  const passages = plan.stops.map((s): SaidPassage => {
+  const passages = plan.stops.map((s, i): SaidPassage => {
     const way = wayOf(trail, s.trail);
-    frames.push(...under(way, at));
-    const from = at + way.seconds; const to = from + readingSeconds(words(s.passage));
-    frames.push(spoken(s, from));
+    frames.push(...under(way, i, at));
+    const from = at + way.seconds; const to = from + readingSeconds(words(s.passage)) / rate;
+    frames.push(spoken(s, i, from));
     trail = s.trail; at = to + 0.4;
     return { ...s.passage, from, to };
   });
   return { passages, frames };
+}
+
+/** The same moment of the reading, where its passages have become longer or shorter. */
+export function sameMoment(was: readonly SaidPassage[], now: readonly SaidPassage[], at: number): number {
+  let i = -1;
+  was.forEach((p, k) => { if (p.from <= at) i = k; });
+  const [a, b] = [was[i], now[i]];
+  if (a === undefined || b === undefined) return at;
+  return at > a.to ? b.to + at - a.to : b.from + ((at - a.from) / (a.to - a.from)) * (b.to - b.from);
 }
 
 /** The frame at a second (the last one that has begun). */

@@ -6,7 +6,7 @@
 import { isObject } from '../../core/jsonKit';
 import { QUESTION_TYPES } from '../../cogita/questionTypes';
 import { FIRST_MAX, FIRST_MIN, GROWTH_MAX, GROWTH_MIN, UNIT_MS } from '../../cogita/spacing';
-import type { Words } from '../content/content';
+import type { Saying, Slide, Words } from '../content/content';
 import { CLASS_MAX } from '../core/filters';
 import { isLangMap } from '../questions/card';
 import type { ErrorCode, Finding, WarningCode } from './findings';
@@ -15,7 +15,8 @@ import { ASK_ELSEWHERE, ASK_SHARED, COMPUTED, DOCUMENT, NAME, OWN_OR_BASE, type 
 
 interface At { readonly at: string }
 interface Named extends At { readonly name: string; readonly was?: string }
-export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: { readonly alt?: Words } | null; readonly groups?: readonly string[] }
+export interface DocSlide extends Named { readonly text?: Words; readonly drawing?: unknown; readonly image?: { readonly alt?: Words } | null; readonly groups?: readonly string[]; readonly picture?: Slide['picture'] | null; readonly says?: readonly (Saying & At)[] | null }
+export interface DocPicture extends Named { readonly board?: unknown }
 export interface DocEntrance extends Named { readonly title?: Words | null; readonly needs?: readonly string[]; readonly slides?: readonly DocSlide[] }
 export interface DocGroup extends Named { readonly title?: Words }
 export interface DocMistake extends At { readonly answer: unknown; readonly loses: Readonly<Record<string, number>> }
@@ -24,10 +25,10 @@ export interface DocQuestion extends Named {
 }
 export interface DocBridge extends Named { readonly to?: string; readonly slides?: readonly DocSlide[] }
 export interface DocRest extends At { readonly on: string; readonly place?: string; readonly role?: string }
-export type InTower = 'questions' | 'groups' | 'slides' | 'entrances' | 'bridges';
+export type InTower = 'questions' | 'groups' | 'slides' | 'entrances' | 'bridges' | 'pictures';
 export interface DocTower extends Named {
   readonly title?: Words; readonly minutes?: number; readonly slides?: readonly DocSlide[]; readonly entrances?: readonly DocEntrance[]; readonly groups?: readonly DocGroup[];
-  readonly questions?: readonly DocQuestion[]; readonly bridges?: readonly DocBridge[]; readonly rests?: readonly DocRest[]; readonly remove?: At & { readonly [K in InTower]?: readonly string[] };
+  readonly questions?: readonly DocQuestion[]; readonly bridges?: readonly DocBridge[]; readonly pictures?: readonly DocPicture[]; readonly rests?: readonly DocRest[]; readonly remove?: At & { readonly [K in InTower]?: readonly string[] };
 }
 export interface DocRegion extends Named { readonly in?: string | null; readonly title?: Words; readonly question?: Words }
 export interface DocShelf extends Named { readonly part: 'lexicon' | 'bibliotheca'; readonly library?: string }
@@ -92,6 +93,8 @@ function value(sort: Sort, v: unknown, path: string, key: string, say: Say): unk
     case 'class': return within(v, 0, CLASS_MAX) && Number.isInteger(v) ? v : wrong(sort);
     case 'year': return within(v, 1900, 2999) && Number.isInteger(v) ? v : wrong(sort);
     case 'level': return within(v, 1, 9) && Number.isInteger(v) ? v : wrong(sort);
+    case 'above': return v === true || (within(v, 1, 99) && Number.isInteger(v)) ? v : v === false ? undefined : wrong(sort);
+    case 'picture': return typeof v === 'string' && v.trim() !== '' ? v.trim() : isObject(v) && isObject(v.board) ? { board: v.board } : wrong(sort);
     case 'yesNo': return typeof v === 'boolean' ? v : wrong(sort);
     case 'part': return v === 'lexicon' || v === 'bibliotheca' ? v : wrong(sort);
     case 'refs': case 'names': return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.map((x: string) => x.trim()) : wrong(sort);

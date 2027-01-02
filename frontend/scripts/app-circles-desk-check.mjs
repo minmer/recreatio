@@ -152,6 +152,27 @@ try {
   await b.sleep(200);
   check('D8 one undo: the entries and the file are gone', [await b.eval('window.__desk.files'), await b.eval('[...window.__desk.wide, ...window.__desk.mine].filter((e) => e[1] !== "importlog").length')], [[0, 0], 0]);
 
+  /* == D9 (2027-01-02) — broken off at the upload: what is saved, what is missing, one button that goes on == */
+  for (const [lang, w, h] of [['pl', 390, 844], ['en', 1280, 900]]) {
+    await b.size(w, h, w < 600);
+    await open(`view=import&lang=${lang}`);
+    await give();
+    await b.eval('window.__desk.file("[data-collection-set-more]", "quiet.mp3", "sound")');
+    await b.until('document.querySelector("[data-collection-set-files]") !== null && !document.querySelector("[data-collection-set-file]").disabled', 8000);
+    await press('[data-collection-set-tick]');
+    await b.eval('(window.__refuse = "words en ab12cd34: 429", true)');
+    await press('[data-collection-set-save]');
+    await b.until('document.querySelector("[data-collection-set-failed]") !== null', 8000);
+    const said = await b.eval('(() => { const e = document.querySelector("[data-collection-set-failed]"); return [e.dataset.collectionSetFailed, [...e.children].filter((x) => x.tagName !== "DETAILS").map((x) => x.innerText).join(" "), e.querySelectorAll("li").length, e.querySelector("details")?.open]; })()');
+    check(`D9 ${lang}: no number in the sentence, what is saved and what is not stands there`, [said[0], /429|ab12/.test(said[1]), said[2], said[3]], ['part', false, 2, false]);
+    if (SHOTS !== null) { await b.eval('document.querySelector("[data-collection-set-failed]").scrollIntoView({ block: "center" })'); await b.shot(join(SHOTS, `stopped-${w}.png`)); }
+    await b.eval('(window.__refuse = undefined, true)');
+    await press('[data-collection-set-on]');
+    await b.until('document.querySelector("[data-collection-set-done]") !== null', 8000);
+    check(`D9 ${lang}: one press, the same files: everything stands, nothing twice`, [await b.eval('window.__desk.files'), await b.eval('["text", "delivery"].map((k) => window.__desk.wide.filter((e) => e[1] === k).length)'), await b.eval('window.__desk.mine.filter((e) => e[1] === "addition").length')], [[1, 0], [1, 1], 1]);
+  }
+  await b.size(1280, 900, false);
+
   /* == D7 == */
   const flaws = () => b.eval(`(() => {
     const out = [];

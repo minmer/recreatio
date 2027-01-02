@@ -4,6 +4,7 @@
  *   which step   own navigation (◀ ▶ under the drawing) starting at the drawing's `at`; in a presentation the scene's
  *                position (`step`, fluid between two steps — the camera follows the scroll) added to `at`; a show step of a
  *                flow chooses its step with `"set": { "at": 2 }`
+ *                (the rule, and how the steps of a board differ from it: `scheme/standing.ts`)
  *   show/hide    `show` (only these, and the connections between them) or `hide` — things and callouts
  *   highlight    these stand out, the others are dimmed
  *   focus, zoom  the camera flies to the element(s), eased (cut with reduced motion)
@@ -19,6 +20,7 @@ import type { WaySpec } from './sceneLook';
 import type { SceneRun } from './run';
 import { ease, focusBox, lerpBox, type Box } from './camera';
 import { toNum } from '../expr';
+import { inStep } from './scheme/showStep';
 
 /** The step at a position (fluid in a presentation): the one before, the one after, and how far between (0…1). */
 export function stepsAround(count: number, pos: number): { readonly i: number; readonly j: number; readonly f: number } {
@@ -30,12 +32,7 @@ export function stepsAround(count: number, pos: number): { readonly i: number; r
 
 /** Is a thing shown in a step (`show`: only these and the connections between them; `hide`: not these)? */
 export function shownIn(scene: SceneRun, step: StepSpec | null, id: string): boolean {
-  if (step === null) return true;
-  if (step.hide.includes(id)) return false;
-  if (step.show === null || step.show.includes(id)) return true;
-  const t = scene.world.get(id);
-  if (t === undefined || t.ends === null) return false;
-  return t.ends.every((e) => { const el = e.split('.')[0]; return step.show!.includes(el) && !step.hide.includes(el); });
+  return step === null || inStep(step, id, scene.world.get(id)?.ends?.map((e) => e.split('.')[0]!) ?? null);
 }
 
 /** Is a callout shown in a step — listed, or its target shown (unless hidden itself)? */

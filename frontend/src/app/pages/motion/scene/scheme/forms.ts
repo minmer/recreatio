@@ -177,7 +177,7 @@ function stairs(c: Ctx, p: Placed, v: string): Pic {
     }
     x = end;
   });
-  out.rule(`stair:${c.id('')}`, 'stair', pts);
+  out.rule(`stair:${c.id('')}`, 'stair', pts, { steps: ids(c, xs) });
   return out.settle();
 }
 
@@ -454,8 +454,8 @@ function table(c: Ctx, v: string): Pic {
   const { rows, columns } = c.s;
   const cellsOf = (r: string, k: string) => c.s.items.filter((x) => x.place === `${r}/${k}`);
   const stray = c.s.items.filter((x) => { const { name, of } = splitPlace(x.place); return !rows.some((r) => r.id === name) || !columns.some((k) => k.id === of); });
-  const heads = columns.map((k) => words(c, `${c.id('')}@c:${k.id}`, '', k.name, { role: c.level === 0 ? 'heading' : 'element', face: 'serif', max: c.u * 11 * c.wrap }));
-  const asks = rows.map((r) => words(c, `${c.id('')}@r:${r.id}`, '', r.name, { role: 'note', tone: 'muted', max: c.u * (v === 'left' ? 7.5 * c.wrap : 20) }));
+  const heads = columns.map((k) => words(c, `${c.id('')}@c:${k.id}`, '', k.name, { role: c.level === 0 ? 'heading' : 'element', face: 'serif', max: c.u * 11 * c.wrap }).needing({ bone: 'columns', needs: [ids(c, c.s.items.filter((x) => splitPlace(x.place).of === k.id))] }));
+  const asks = rows.map((r) => words(c, `${c.id('')}@r:${r.id}`, '', r.name, { role: 'note', tone: 'muted', max: c.u * (v === 'left' ? 7.5 * c.wrap : 20) }).needing({ bone: 'rows', needs: [ids(c, c.s.items.filter((x) => splitPlace(x.place).name === r.id))] }));
   const body = rows.map((r) => columns.map((k) => { const xs = cellsOf(r.id, k.id); return stack(cells(c, xs, { max: c.u * 10.5 * c.wrap }), airV(c, xs)); }));
   const g = c.u * 1.8; const pad = c.u * 0.6 * c.air;
   const colW = columns.map((_k, j) => Math.max(heads[j]!.w, ...body.map((r) => r[j]!.w)));
@@ -482,7 +482,7 @@ function table(c: Ctx, v: string): Pic {
       /* a sum is read across: the sign stands between two cells that are there */
       const sign = columns[j]!.sign;
       if (j === 0 || sign === undefined || q.h === 0 || body[i]![j - 1]!.h === 0) return;
-      const pic = words(c, `${c.id('')}@s:${r.id}:${columns[j]!.id}`, '', sign, { align: 'c' });
+      const pic = words(c, `${c.id('')}@s:${r.id}:${columns[j]!.id}`, '', sign, { align: 'c' }).needing({ needs: [ids(c, cellsOf(r.id, columns[j - 1]!.id)), ids(c, cellsOf(r.id, columns[j]!.id))] });
       out.add(pic, xs[j]! - (gaps[j - 1]! + pic.w) / 2, y);
     });
     out.tracks.push(h);
@@ -605,18 +605,20 @@ function overlap(c: Ctx, p: Placed, v: string): Pic {
   const list = (name: string, st: Style): Pic => { const xs = get(p, name); return stack(cells(c, xs, st), airV(c, xs) * 1.1, 'c'); };
   const [L, M, R] = [list('left', { align: 'c', max: c.u * 9.5 * c.wrap }), list('common', { align: 'c', tone: 'accent', max: c.u * 9.5 * c.wrap }), list('right', { align: 'c', max: c.u * 9.5 * c.wrap })];
   const out = new Pic();
+  /* each of the two frames stands there as soon as something stands in it */
+  const [inA, inB] = [{ needs: [ids(c, [...get(p, 'left'), ...get(p, 'common')])] }, { needs: [ids(c, [...get(p, 'common'), ...get(p, 'right')])] }];
   if (v === 'h') {
     const h = Math.max(L.h, M.h, R.h);
     const [a, b, d] = [L.w + g * 2, M.w + g * 2, R.w + g * 2];
     out.add(L, g, g + (h - L.h) / 2); out.add(M, a + g, g + (h - M.h) / 2); out.add(R, a + b + g, g + (h - R.h) / 2);
-    out.rule(`frame:${c.id('')}a`, 'frame', [[0, 0], [a + b, h + g * 2]]); out.rule(`frame:${c.id('')}b`, 'frame', [[a, 0], [a + b + d, h + g * 2]]);
+    out.rule(`frame:${c.id('')}a`, 'frame', [[0, 0], [a + b, h + g * 2]], inA); out.rule(`frame:${c.id('')}b`, 'frame', [[a, 0], [a + b + d, h + g * 2]], inB);
     return out.settle();
   }
   const w = Math.max(L.w, M.w, R.w) + g * 2;
   const s = g * 0.75;
   const [a, b, d] = [L.h + s * 2, M.h + s * 2, R.h + s * 2];
   out.add(L, (w - L.w) / 2, s); out.add(M, (w - M.w) / 2, a + s); out.add(R, (w - R.w) / 2, a + b + s);
-  out.rule(`frame:${c.id('')}a`, 'frame', [[0, 0], [w, a + b]]); out.rule(`frame:${c.id('')}b`, 'frame', [[0, a], [w, a + b + d]]);
+  out.rule(`frame:${c.id('')}a`, 'frame', [[0, 0], [w, a + b]], inA); out.rule(`frame:${c.id('')}b`, 'frame', [[0, a], [w, a + b + d]], inB);
   return out.settle();
 }
 
@@ -648,11 +650,12 @@ function persons(c: Ctx, p: Placed, v: string): Pic {
   else out.add(beside(ps, (i) => c.room([c.id(xs[i]!.id)], [c.id(xs[i + 1]!.id)], 'h') * 1.12, hasChild(xs) ? 't' : 'm'), 0, 0);
   if (between.length === 0) return out;
   /* what holds between them: a bracket beneath (beside), its word at the tip */
+  const held = { needs: [ids(c, between)] };
   const word = stack(cells(c, between, { align: v === 'v' ? 'l' : 'c' }), c.u * 0.35, v === 'v' ? 'l' : 'c');
   if (v === 'v') {
     const x = out.w + c.u * 1.2;
-    out.rule(`bracket:${c.id('')}`, 'bracket', [[x, 0], [x + c.u * 0.6, 0], [x + c.u * 0.6, out.h], [x, out.h]]);
-    out.rule(`tip:${c.id('')}`, 'bracket', [[x + c.u * 0.6, out.h / 2], [x + c.u * 1.2, out.h / 2]]);
+    out.rule(`bracket:${c.id('')}`, 'bracket', [[x, 0], [x + c.u * 0.6, 0], [x + c.u * 0.6, out.h], [x, out.h]], held);
+    out.rule(`tip:${c.id('')}`, 'bracket', [[x + c.u * 0.6, out.h / 2], [x + c.u * 1.2, out.h / 2]], held);
     out.add(word, x + c.u * 1.6, (out.h - word.h) / 2);
     return out.settle();
   }
@@ -660,8 +663,8 @@ function persons(c: Ctx, p: Placed, v: string): Pic {
   const y = out.h + c.u * (twice ? 1.5 : 0.9);
   const [a, b] = [ps[0]!.w * 0.5, out.w - ps[ps.length - 1]!.w * 0.5];
   const m = (a + b) / 2;
-  out.rule(`bracket:${c.id('')}`, 'bracket', [[a, y], [a, y + c.u * 0.6], [b, y + c.u * 0.6], [b, y]]);
-  out.rule(`tip:${c.id('')}`, 'bracket', [[m, y + c.u * 0.6], [m, y + c.u * 1.2]]);
+  out.rule(`bracket:${c.id('')}`, 'bracket', [[a, y], [a, y + c.u * 0.6], [b, y + c.u * 0.6], [b, y]], held);
+  out.rule(`tip:${c.id('')}`, 'bracket', [[m, y + c.u * 0.6], [m, y + c.u * 1.2]], held);
   out.add(word, m - word.mid, y + c.u * 1.5);
   return out.settle();
 }
@@ -676,7 +679,7 @@ function frame(c: Ctx, p: Placed, n: number): Pic {
   const out = new Pic();
   out.add(head, g, g); out.add(body, g, g + head.h + (whole === undefined ? 0 : c.u * 1.1));
   const w = Math.max(head.w, body.w) + g * 2; const h = out.h + g;
-  out.rule(`frame:${c.id('')}`, 'frame', [[0, 0], [w, h]]);
+  out.rule(`frame:${c.id('')}`, 'frame', [[0, 0], [w, h]], { needs: [ids(c, whole === undefined ? parts : [whole])] });
   out.w = w; out.h = h;
   return out;
 }
@@ -691,7 +694,7 @@ function bands(c: Ctx, p: Placed): Pic {
   let y = 0;
   out.tracks.forEach((h, i) => {
     y += h;
-    if (i < ps.length - 1) { const gap = Math.max(g * 2, c.room([c.id(xs[i]!.id)], [c.id(xs[i + 1]!.id)], 'v')); moved.rule(`band:${c.id('')}${i}`, i === 0 ? 'axis' : 'thin', [[0, y + gap / 2], [wide, y + gap / 2]]); y += gap; }
+    if (i < ps.length - 1) { const gap = Math.max(g * 2, c.room([c.id(xs[i]!.id)], [c.id(xs[i + 1]!.id)], 'v')); moved.rule(`band:${c.id('')}${i}`, i === 0 ? 'axis' : 'thin', [[0, y + gap / 2], [wide, y + gap / 2]], { needs: [[c.id(xs[i]!.id)], [c.id(xs[i + 1]!.id)]] }); y += gap; }
   });
   moved.w = wide; moved.tracks = out.tracks; moved.ax = out.mid + c.u * 1.2;
   return moved;
@@ -768,9 +771,9 @@ function columns(c: Ctx, p: Placed, v: string): Pic {
       A[j]!.forEach((q, i) => { out.add(q, x, y); y += rowsH[i]! + c.u * 0.35; });
       out.add(U[j]!, x, line + c.u * 0.75);
       x += w[j]!;
-      if (j < parts.length - 1) { out.rule(`cut:${c.id('')}${j}`, 'dash', [[x + g, 0], [x + g, total]]); x += g * 2; }
+      if (j < parts.length - 1) { out.rule(`cut:${c.id('')}${j}`, 'dash', [[x + g, 0], [x + g, total]], { needs: [[c.id(parts[j]!.id)], [c.id(parts[j + 1]!.id)]] }); x += g * 2; }
     });
-    if (deep > 0) out.rule(`under:${c.id('')}`, 'thin', [[0, line], [x, line]]);
+    if (deep > 0) out.rule(`under:${c.id('')}`, 'thin', [[0, line], [x, line]], { needs: [parts.flatMap((q) => ids(c, p.of(u, q.id)))] });
     out.w = x; out.h = total;
     return out;
   }
@@ -780,7 +783,7 @@ function columns(c: Ctx, p: Placed, v: string): Pic {
   let y = 0;
   const wide = lw + c.u * 1.4 + Math.max(0, ...U.map((q) => q.w));
   parts.forEach((_x, j) => {
-    if (j > 0) { out.rule(`cut:${c.id('')}${j}`, 'dash', [[0, y], [wide, y]]); y += c.u * 0.7; }
+    if (j > 0) { out.rule(`cut:${c.id('')}${j}`, 'dash', [[0, y], [wide, y]], { needs: [[c.id(parts[j - 1]!.id)], [c.id(parts[j]!.id)]] }); y += c.u * 0.7; }
     out.add(left[j]!, 0, y); out.add(U[j]!, lw + c.u * 1.1, y + c.u * 0.2);
     y += Math.max(left[j]!.h, U[j]!.h + c.u * 0.2) + c.u * 0.7;
   });

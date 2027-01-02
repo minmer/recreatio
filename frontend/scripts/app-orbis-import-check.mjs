@@ -471,8 +471,8 @@ for (const [id, d] of [['orbis-world', M.exampleWorld()], ['orbis-region', M.exa
   check('check_import: errors that need no world', bad.messages.map((m) => m.level), ['error', 'error']);
   check('check_import: broken JSON is one error', (await M.checkImport('orbis-region', '{ "format"')).messages.length, 1);
 }
-/* Those of filters: `app-orbis-filter-import-check.mjs`. */
-const ofFilters = (c) => /^(filter|own|missingQuestion)/.test(c);
+/* Those of filters: `app-orbis-filter-import-check.mjs`; those of slides that are told: `app-orbis-told-check.mjs`. */
+const ofFilters = (c) => /^(filter|own|missingQuestion|says|twoPictures|picture(?!Missing))/.test(c);
 check('every error was seen', M.ERRORS.filter((c) => !seenCodes.has(c) && !ofFilters(c)), ['notReadable', 'stackProblem']);
 seenWarnings.add('shelfOpen');
 check('every warning was seen', M.WARNINGS.filter((c) => !seenWarnings.has(c) && !ofFilters(c)), []);

@@ -12,7 +12,7 @@
  * Zeichnungen, Prüfungen der Texte, der Export) — die bleibt, wie der Autor schrieb.
  */
 
-import { appLang, langLoaded, loadLang, localeOf, pickedLang, tFor, type Lang, type T } from '../core/i18n';
+import { appLang, langLoaded, loadLang, noteSpoken, localeOf, pickedLang, tFor, type Lang, type T } from '../core/i18n';
 import { forkWords, partWords, type PartKind, type PathFork } from './pathLayout';
 import { labelOf } from './schema';
 import type { CogitaLibrary } from './store';
@@ -22,7 +22,7 @@ export const LANGS: readonly Lang[] = ['pl', 'de', 'en'];
 export const LANG_LABEL: Readonly<Record<Lang, string>> = { pl: 'polski', de: 'Deutsch', en: 'English' }; // i18n-ignore
 
 /* Die Wörter einer Sprache, die (noch) nicht geladen ist, nachladen — bis dahin gilt der englische Rückfall. */
-const want = (lang: Lang): void => { if (!langLoaded(lang)) void loadLang(lang); };
+const want = (lang: Lang): void => { noteSpoken(lang); if (!langLoaded(lang)) void loadLang(lang); };
 
 /** Das `t` der Worte einer Baza (`motionWords`, `landscapeWords` …): in ihrer Sprache, die nötigenfalls nachgeladen wird. */
 export function wordsT(lang: Lang): T {

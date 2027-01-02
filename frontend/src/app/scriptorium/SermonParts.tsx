@@ -18,6 +18,7 @@
 
 import { Fragment, useMemo, type MutableRefObject } from 'react';
 
+import { useRated } from '../cogita/media/rate';
 import { useT } from '../core/i18n';
 import { str, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { PlaceOpen } from '../library/fetch/PlaceOpen';
@@ -39,7 +40,7 @@ interface ParsedPoint {
 export function MediaPlayer({ url, kind, media }: { url: string; kind: 'audio' | 'video'; media?: MutableRefObject<HTMLMediaElement | null> }) {
   const t = useT();
   const file = mediaFile(url);
-  const keep = (el: HTMLMediaElement | null) => { if (media !== undefined) media.current = el; };
+  const keep = useRated<HTMLMediaElement>(media);
   if (file === 'audio') return <audio ref={keep} className="lib-audio" controls preload="metadata" src={url} />;
   if (file === 'video') return <video ref={keep} className="lib-video" controls preload="metadata" src={url} />;
   if (!/^https?:\/\//i.test(url)) return null;

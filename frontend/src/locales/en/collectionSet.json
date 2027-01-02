@@ -72,8 +72,22 @@
     "newMissing": {
       "one": "{count} link lost its target since the preview ({list}). Look at the preview again.",
       "other": "{count} links lost their target since the preview ({list}). Look at the preview again."
-    },
-    "stopped": "The import stopped: {reason} What is saved stays. Import the same set again and it goes on from here."
+    }
+  },
+  "stop": {
+    "nothing": "Nothing has been saved.",
+    "partly": "Not everything is saved yet.",
+    "saved": "Saved: {list}.",
+    "half": "In “{name}” the texts are saved, but not all files.",
+    "left": "Not saved yet: {list}.",
+    "goOn": "Go on",
+    "reload": "Load the new version",
+    "technical": "Technical details",
+    "why": {
+      "part": "A part of the app could not be loaded. Either the network was gone for a moment, or a new version is online. Go on; if that does not help, load the new version and choose the same files again.",
+      "net": "The connection was gone for a moment.",
+      "other": "The service did not answer as expected. Please go on in a moment."
+    }
   },
   "part": {
     "library": "Bibliotheca",

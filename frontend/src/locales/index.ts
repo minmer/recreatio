@@ -6,13 +6,15 @@
  * `setWordsSource`). Elsewhere (`vite dev`, check bundles) each language is one bundle (`bundle-<lang>.ts`).
  */
 import { setLangLoader, setWordsSource, type Dictionary, type Lang } from '../app/core/i18n';
+import { fetchPatiently } from '../app/core/missingPart';
 
 declare const __WORDS_SPLIT__: boolean | undefined;
 
 if (typeof __WORDS_SPLIT__ === 'boolean' && __WORDS_SPLIT__) {
   setWordsSource(async (lang, part) => {
-    const got = await fetch(`${import.meta.env.BASE_URL}assets/words-${lang}-${part}.json`);
-    if (!got.ok) throw new Error(`words ${lang} ${part}: ${got.status}`);
+    const got = await fetchPatiently(`${import.meta.env.BASE_URL}assets/words-${lang}-${part}.json`).catch(() => null);
+    /* Read by `isMissingPart` (core/missingPart.ts). */
+    if (got === null || !got.ok) throw new Error(`words ${lang} ${part}: ${got?.status ?? 'no answer'}`); // i18n-ignore
     return await got.json() as Record<string, Dictionary>;
   });
 } else {

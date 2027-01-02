@@ -31,6 +31,19 @@ picture brings (the program, a public page) counts as one user, so no foreign wo
   asked for without its words and when the start grows past its limits (a limit is only ever lowered);
 - a CSS file imported by a component comes with that component's chunk: a class used elsewhere needs its own import.
 
+**Which language can hold up a part** (2027-01-02): only the one on the screen. The words of every other language somebody
+asked for (the AI copies and the previews ask for all three) come beside it, four files at a time, and a fault there stops
+nothing. A language that stands on the screen beside the app's own (`LangScope`) gets 2.5 s; after that the text shows in
+the app's language and is drawn again when the words are here. A refusal for a moment (429, 502, 503, 504, no network) is
+tried again with growing pauses, or after the time the server names (`Retry-After`): `fetchPatiently` in
+`core/missingPart.ts`. Words that are gone after a release (404) are a **missing part** like a missing chunk: the new version
+is offered. The page never loads itself anew while an import runs or files are chosen (`core/useKeepPage.ts`).
+Check: `node scripts/app-words-check.mjs`.
+
+**The release before** stays online for a while: `scripts/docs-keep.mjs` (called by `docs-case.mjs`) puts the files of the
+releases of the last 3 days, at most 150 MB, back into `docs/assets`, so an open page still finds its parts. They come from
+git, unchanged, so the repository does not grow. `docs/assets/former.json` says since when each is only kept.
+
 ## Rules of the files
 
 - **One file per part of the app** (a domain folder of `src/app/`, or a big sub-part of it): `calendarApp.json`,

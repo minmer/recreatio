@@ -19,6 +19,8 @@ export const ERRORS = [
   'hiddenShelf', 'hiddenBase', 'hiddenReference',
   /* the rules of a tower */
   'noEntrance', 'entranceEmpty', 'noGroup', 'noGroups', 'share', 'loss', 'coverOwn', 'question', 'mistake', 'mistakeStale', 'mistakeTwice', 'lossNotDirect',
+  /* a slide that is told */
+  'saysAndText', 'saysThing', 'saysNoPicture', 'twoPictures', 'pictureGone', 'pictureBoard',
   /* the whole stack */
   'needCircle', 'coverCircle', 'regionCircle', 'noOwnQuestion', 'strayQuestion', 'stillUsed', 'removeElsewhere', 'stackProblem',
   /* filters */
@@ -28,6 +30,8 @@ export const WARNINGS = [
   'unknownField', 'noCollection', 'repaired', 'wasMissing', 'nothingToRemove', 'regionWithAll', 'usedAbove', 'usedAboveUnknown', 'nameBelow', 'lossDropped', 'goneKept', 'shelfUnknown', 'shelfOpen',
   'pictureMissing', 'baseChanged', 'oldProblems', 'stateAhead', 'changedSince', 'changedSincePartly', 'changedHere',
   'optionLengths', 'rightLongest', 'noMistake', 'easyGuess', 'manyTowers', 'minutes',
+  /* a slide that is told */
+  'saysNeverShown', 'saysHidesEarly', 'saysMany', 'saysLong', 'saysHidesMost', 'pictureHint',
   /* filters */
   'filterPartNeeded', 'filterBrings', 'filterWaits', 'filterMute', 'filterQuestionWaits', 'filterAskedAlone', 'filterTwoTowers', 'filterNoSlide', 'filterEmptied', 'ownWithoutClass'
 ] as const;

@@ -19,6 +19,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { useKeepPage } from '../../core/useKeepPage';
+
 import { useT } from '../../core/i18n';
 import { readJsonText } from '../../core/jsonText';
 import { WorkspaceError } from '../../core/session';
@@ -65,6 +67,7 @@ export function ImportPage() {
   /** The document of the file: read after the page said that it is reading. */
   const [doc, setDoc] = useState<{ readonly of: ChosenFile; readonly value: unknown; readonly repaired: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useKeepPage(file !== null);
   const [files, setFiles] = useState<ReadonlyMap<string, File>>(NO_FILES);
   /* 2026-12-23 (owner) — chosen files REPLACE stored files of media of the same name (otherwise the old ones stay). */
   const [replace, setReplace] = useState(false);

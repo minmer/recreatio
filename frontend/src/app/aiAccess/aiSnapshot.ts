@@ -68,7 +68,7 @@ import { QUESTION_TYPES } from '../cogita/questionTypes';
 import { readTextsOfBase } from '../cogita/readTexts';
 import { isNotesLibrary, type ShownKind } from '../library/library';
 import { bibleDoc, markupDoc } from '../library/libraryJson';
-import { langLoaded, loadLang, t, withLang, type Lang } from '../core/i18n';
+import { langReady, loadLang, t, withLang, type Lang } from '../core/i18n';
 import {
   entryTitle, ids, kindOf, LIBRARY_KINDS, refTarget, shownMarkup, textTypeName, WRITING_KINDS,
   type LibEntry, type LibField, type LibKind, type Lookup
@@ -1006,7 +1006,7 @@ async function worldChecksForAi(
   const started = Date.now();
   try {
     await Promise.all(CHECK_LANGS.map((l) => loadLang(l).catch(() => undefined)));
-    const langs = CHECK_LANGS.filter((l) => langLoaded(l));
+    const langs = CHECK_LANGS.filter((l) => langReady(l));
     if (langs.length === 0) langs.push(CHECK_LANGS[0]!);
     const reports: WorldCheckReport[] = [];
     for (const l of langs) {

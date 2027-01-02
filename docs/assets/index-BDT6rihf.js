@@ -1,0 +1,1 @@
+import{s as t,f as a}from"./i18n-DDy34H1G.js";import"./vendor-Za3KE53c.js";t(async(o,r)=>{const s=await a(`/assets/words-${o}-${r}.json`).catch(()=>null);if(s===null||!s.ok)throw new Error(`words ${o} ${r}: ${(s==null?void 0:s.status)??"no answer"}`);return await s.json()});

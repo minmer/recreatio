@@ -78,7 +78,7 @@ class Shelf extends MemoryStore {
   override ready() { return Promise.resolve(); }
   files = new Set<string>();
   override openFile(): Promise<string | null> { return Promise.resolve(q.get('context') === '1' ? silence(180) : null); }
-  override async upload(file: File): Promise<never> { const ref = { file: crypto.randomUUID(), type: 'audio', name: file.name, library: this.libraryId }; this.files.add(ref.file); return ref as never; }
+  override async upload(file: File): Promise<never> { if (G.__refuse !== undefined) throw new Error(G.__refuse); const ref = { file: crypto.randomUUID(), type: 'audio', name: file.name, library: this.libraryId }; this.files.add(ref.file); return ref as never; }
   override async removeFiles(refs: readonly { readonly file: string }[]): Promise<void> { for (const r of refs) this.files.delete(r.file); }
 }
 const wide = new Shelf(WIDE, AREA_W);

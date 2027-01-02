@@ -51,6 +51,7 @@
 .ss-play.wk-btn { width: 3.5rem; height: 3.5rem; min-height: 0; padding: 0; border-radius: var(--wk-radius-pill); background: var(--ss-colour); border-color: var(--ss-colour); color: var(--wk-surface); }
 .ss-play.wk-btn:hover:not(:disabled) { background: var(--ss-colour); border-color: var(--ss-colour); color: var(--wk-surface); filter: brightness(0.92); }
 .ss-play.wk-btn svg { width: 1.5rem; height: 1.5rem; }
+.ss-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
 .ss-line { display: grid; gap: 0; min-width: 0; }
 .ss-line input[type="range"] { width: 100%; min-width: 0; margin: 0; min-height: var(--wk-control-h-sm); accent-color: var(--ss-colour); }
 .ss-time { font-size: var(--wk-text-sm); line-height: 1.4; min-height: 1.4em; color: var(--wk-muted); font-variant-numeric: tabular-nums; }

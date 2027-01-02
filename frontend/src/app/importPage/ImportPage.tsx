@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 
 import { useT } from '../core/i18n';
 import { useTrial } from '../core/trials';
+import { useKeepPage } from '../core/useKeepPage';
 import { PageHeader } from '../ui/PageHeader';
 import { isLexicon, readDocuments, stepsOf, type Doc, type Put, type Step } from './documents';
 import { Elsewhere } from './Elsewhere';
@@ -32,6 +33,7 @@ export default function ImportPage() {
   });
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
+  useKeepPage(put.length > 0 || draft !== '');
   const [over, setOver] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
   const [done, setDone] = useState(through);

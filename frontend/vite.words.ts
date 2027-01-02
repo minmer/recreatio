@@ -125,7 +125,7 @@ export function words(): Plugin {
         /* … and what a public page brings: the first picture of most visitors. */
         for (const [file, one] of Object.entries(meta.chunks)) if (Object.keys(one.modules).some((id) => /[\\/]pages[\\/](PublicPage|PageParts)\.tsx$/.test(id))) follow(file, 'page:');
         /* … and what whoever is signed in sees first: the frame of the workspace and its start. */
-        for (const [file, one] of Object.entries(meta.chunks)) if (Object.keys(one.modules).some((id) => /[\\/](WorkspaceShell|WorkspaceFrame|Workspace)\.tsx$/.test(id))) follow(file, 'work:');
+        for (const [file, one] of Object.entries(meta.chunks)) if (Object.keys(one.modules).some((id) => /[\\/](shell[\\/]Workspace(Shell|Frame)|workspace[\\/]Workspace)\.tsx$/.test(id))) follow(file, 'work:');
         for (const group of merged([...same.values()], first)) {
           const sources = LANGS.map((lang) => {
             const out: Record<string, Record<string, unknown>> = {};

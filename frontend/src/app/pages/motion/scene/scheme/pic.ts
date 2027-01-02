@@ -14,9 +14,13 @@ export interface PicText extends Rect {
   /** Unique in a scheme; `of`: the item (or "item/inner") it belongs to, '' for the title and headings of rows. */
   readonly id: string; readonly of: string; readonly ink: Ink; readonly role: SizeName; readonly tone: Tone; readonly align: 'l' | 'c' | 'r';
   readonly strike?: boolean; readonly key?: string; readonly main?: boolean;
+  /** Belongs to no single thing: there when of each group something is there. `bone`: unless the data of the form calls it a bone. */
+  readonly needs?: readonly (readonly string[])[]; readonly bone?: 'rows' | 'columns';
 }
 export type RuleKind = 'thin' | 'dash' | 'frame' | 'axis' | 'dot' | 'stair' | 'bracket' | 'ring' | 'tick';
-export interface PicRule { readonly id: string; readonly kind: RuleKind; readonly pts: readonly P[]; readonly of?: string }
+export interface PicRule { readonly id: string; readonly kind: RuleKind; readonly pts: readonly P[]; readonly of?: string;
+  /** As in `PicText`; `steps`: a line that leads from one thing to the next and is drawn as far as they are there. */
+  readonly needs?: readonly (readonly string[])[]; readonly steps?: readonly string[] }
 /** A line whose way the layout itself knows (a ring, a bracket, the angle of a detail). */
 export interface PicPath { readonly from: string; readonly to: string; readonly pts: readonly P[]; readonly sign?: Sign }
 export interface Block extends Rect { readonly id: string; readonly wide?: boolean }
@@ -36,7 +40,9 @@ export class Pic {
     return this;
   }
   block(id: string, r: Rect, wide = false): this { this.blocks.push({ id, x: r.x, y: r.y, w: r.w, h: r.h, ...(wide ? { wide } : {}) }); return this; }
-  rule(id: string, kind: RuleKind, pts: readonly P[]): this { this.rules.push({ id, kind, pts }); return this; }
+  rule(id: string, kind: RuleKind, pts: readonly P[], more: Pick<PicRule, 'needs' | 'steps'> = {}): this { this.rules.push({ id, kind, pts, ...more }); return this; }
+  /** What the words of this picture need to be there. */
+  needing(more: Pick<PicText, 'needs' | 'bone'>): this { this.texts = this.texts.map((q) => ({ ...q, ...more })); return this; }
   size(w: number, h: number): this { this.w = Math.max(this.w, w); this.h = Math.max(this.h, h); return this; }
   get mid(): number { return this.ax ?? this.w / 2; }
   /** The box of what is written and drawn (a layout may have started left of nothing). */

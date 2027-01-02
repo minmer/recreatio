@@ -1,0 +1,1 @@
+import{b as n,g as i,c}from"./i18n-DDy34H1G.js";(globalThis.__recreatioWords=globalThis.__recreatioWords||[]).push("0e6c4919f869");function u(r,e=n(),a="reason"){const s={};for(const[t,o]of Object.entries(r.values))s[t]=typeof o=="number"&&t!=="count"?i(o,{maximumFractionDigits:1},e):o;return c(e,`cantoriumWords.${a}.${r.key}`,s)}export{u as r};

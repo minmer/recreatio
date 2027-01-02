@@ -193,7 +193,7 @@ function heightBelow(lower: readonly OpenLayer[], id: TowerId): number | undefin
 /** Does this layer still add anything in its pack to a lower tower? */
 function saysSomething(a: Apply, id: TowerId): boolean {
   const c = a.model.contents.get(id);
-  return c === undefined || c.slides.length + c.entrances.length + c.groups.length + c.questions.length + c.bridges.length + (c.rests?.length ?? 0) > 0;
+  return c === undefined || c.slides.length + c.entrances.length + c.groups.length + c.questions.length + c.bridges.length + (c.pictures?.length ?? 0) + (c.rests?.length ?? 0) > 0;
 }
 
 /** New regions and towers, and those that moved, get their place; everything else keeps the one it has. Back: the regions in which a tower got one. */

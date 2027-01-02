@@ -72,8 +72,22 @@
     "newMissing": {
       "one": "{count} Link hat seit der Vorschau kein Ziel mehr ({list}). Sieh dir die Vorschau noch einmal an.",
       "other": "{count} Links haben seit der Vorschau kein Ziel mehr ({list}). Sieh dir die Vorschau noch einmal an."
-    },
-    "stopped": "Der Import ist stehen geblieben: {reason} Was gespeichert ist, bleibt. Importiere denselben Satz noch einmal, dann geht es hier weiter."
+    }
+  },
+  "stop": {
+    "nothing": "Es wurde nichts gespeichert.",
+    "partly": "Es ist noch nicht alles gespeichert.",
+    "saved": "Gespeichert: {list}.",
+    "half": "In „{name}“ sind die Texte gespeichert, aber noch nicht alle Dateien.",
+    "left": "Noch nicht gespeichert: {list}.",
+    "goOn": "Weitermachen",
+    "reload": "Neue Version laden",
+    "technical": "Technische Angaben",
+    "why": {
+      "part": "Ein Teil der App ließ sich nicht laden. Entweder war das Netz kurz weg, oder es gibt eine neue Version. Mach weiter; hilft das nicht, lade die neue Version und wähle dieselben Dateien noch einmal.",
+      "net": "Die Verbindung war kurz weg.",
+      "other": "Der Dienst hat nicht wie erwartet geantwortet. Mach in einem Moment weiter."
+    }
   },
   "part": {
     "library": "Bibliotheca",

@@ -52,6 +52,8 @@ export interface BoardTemplate {
   /** "place>place" → the relation drawn without being written. */
   readonly relation: Readonly<Record<string, string>>;
   readonly inside: readonly string[];
+  /** Places (or "rows", "columns") whose words stand there from the beginning, where a board is built up: without them one does not know what is being built (`standing.ts`). */
+  readonly bones?: readonly string[];
   readonly narrow: string;
   readonly movement: string;
   /** The kind of relation it says (`FORM_FAMILIES`): where it stands in "The language of the boards". */
@@ -104,7 +106,7 @@ export function readTemplate(raw: unknown): BoardTemplate | null {
   return {
     template, layout, options: isObject(raw.options) ? raw.options : near.options, places: places.length > 0 ? places : near.places,
     ...(raw.axes === true || (places.length === 0 && near.axes === true) ? { axes: true } : {}),
-    relation, inside: Array.isArray(raw.inside) ? raw.inside.filter((x): x is string => typeof x === 'string') : [], narrow: words('narrow'), movement: words('movement') || near.movement, family: says.flatMap((f) => FORM_FAMILIES.find((x) => x === f) ?? [])[0] ?? near.family, says: words('says'), small: words('small'), shows: words('shows'),
+    relation, inside: Array.isArray(raw.inside) ? raw.inside.filter((x): x is string => typeof x === 'string') : [], ...((list) => (list === undefined ? {} : { bones: list }))(Array.isArray(raw.bones) ? raw.bones.filter((x): x is string => typeof x === 'string') : near.bones), narrow: words('narrow'), movement: words('movement') || near.movement, family: says.flatMap((f) => FORM_FAMILIES.find((x) => x === f) ?? [])[0] ?? near.family, says: words('says'), small: words('small'), shows: words('shows'),
     ...(str(raw.name) === '' ? {} : { name: str(raw.name).slice(0, 80) })
   };
 }

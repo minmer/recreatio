@@ -3,7 +3,7 @@
 import { isObject } from '../../core/jsonKit';
 import { readInnerId, readTowerId } from '../core/ids';
 import type {
-  BridgeContent, EntranceContent, GroupContent, PackFile, QuestionContent, ReachFile, SkeletonFile, SkeletonRow, Slide, TowerContent
+  BridgeContent, EntranceContent, GroupContent, PackFile, PictureContent, QuestionContent, ReachFile, Saying, SkeletonFile, SkeletonRow, Slide, TowerContent
 } from '../content/content';
 import { count, finite, items, strings, text, words, type Miss } from './read';
 
@@ -24,11 +24,20 @@ export function readSkeleton(d: unknown, miss: Miss): SkeletonFile | null {
   return { v: 1, regions: Object.fromEntries(Object.entries(d.regions).map(([region, rows]) => [region, items(rows, region, miss, row)])) };
 }
 
+/** A sentence without words says nothing; what it touches is looked up when it is shown. */
+function saying(raw: unknown): Saying[] {
+  if (!isObject(raw) || raw.text == null) return [];
+  const things = (key: string): Record<string, readonly string[]> => { const list = strings(raw[key]); return list.length === 0 ? {} : { [key]: list }; };
+  return [{ text: words(raw.text), ...things('show'), ...things('hide'), ...things('back'), ...things('highlight'), ...(raw.above === true || finite(raw.above) ? { above: raw.above } : {}) } as Saying];
+}
+const picture = (raw: Raw): PictureContent | null => (finite(raw.n) && text(raw.name) !== '' && isObject(raw.board) ? { n: raw.n, name: text(raw.name), board: raw.board } : null);
+
 function slide(raw: Raw): Slide | null {
   if (!finite(raw.n)) return null;
   const image = isObject(raw.image) && text(raw.image.file) !== '' ? { file: text(raw.image.file), mime: text(raw.image.mime), alt: words(raw.image.alt) } : null;
-  const its = strings(raw.groups).filter(isGroup);
-  return { n: raw.n, name: text(raw.name), text: words(raw.text), ...(its.length === 0 ? {} : { groups: its }), ...(raw.drawing == null ? {} : { drawing: raw.drawing }), ...(image === null ? {} : { image }) };
+  const its = strings(raw.groups).filter(isGroup), says = Array.isArray(raw.says) ? raw.says.flatMap(saying) : [];
+  const shows = text(raw.picture) !== '' ? text(raw.picture) : isObject(raw.picture) && isObject(raw.picture.board) ? { board: raw.picture.board } : null;
+  return { n: raw.n, name: text(raw.name), text: words(raw.text), ...(its.length === 0 ? {} : { groups: its }), ...(raw.drawing == null ? {} : { drawing: raw.drawing }), ...(image === null ? {} : { image }), ...(says.length === 0 ? {} : { says }), ...(shows === null ? {} : { picture: shows }) };
 }
 const slides = (raw: Raw, miss: Miss): Slide[] => items(raw.slides, 'slides', miss, slide);
 const entrance = (raw: Raw, miss: Miss): EntranceContent | null => (finite(raw.n)
@@ -64,12 +73,13 @@ function tower(raw: Raw, miss: Miss): TowerContent | null {
   const at = (part: string): void => miss(`${raw.id as string}.${part}`);
   const rests = items(raw.rests, 'rests', at, (r) => (text(r.on) === '' ? null
     : { on: text(r.on), ...(text(r.place) === '' ? {} : { place: text(r.place) }), ...(text(r.role) === '' ? {} : { role: text(r.role) }) }));
+  const pictures = items(raw.pictures, 'pictures', at, picture);
   const parts = {
     slides: slides(raw, at), entrances: items(raw.entrances, 'entrances', at, entrance), groups: items(raw.groups, 'groups', at, group),
     questions: items(raw.questions, 'questions', at, question), bridges: items(raw.bridges, 'bridges', at, bridge)
   };
   return {
-    id: raw.id, ...(text(raw.name) === '' ? {} : { name: text(raw.name) }), ...(raw.title == null ? {} : { title: words(raw.title) }), ...parts,
+    id: raw.id, ...(text(raw.name) === '' ? {} : { name: text(raw.name) }), ...(raw.title == null ? {} : { title: words(raw.title) }), ...parts, ...(pictures.length === 0 ? {} : { pictures }),
     ...(rests.length === 0 ? {} : { rests })
   };
 }

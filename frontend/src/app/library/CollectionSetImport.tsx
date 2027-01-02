@@ -10,6 +10,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useT } from '../core/i18n';
+import { isMissingPart } from '../core/missingPart';
+import { useKeepPage } from '../core/useKeepPage';
 import { letGo, useHeld } from '../importPage/held';
 import { WorkspaceError } from '../core/session';
 import type { Me } from '../core/me';
@@ -21,7 +23,7 @@ import { MessageList } from '../ui/MessageList';
 import { viewPath } from '../routes';
 import { openSetFiles, type OpenSet } from './collectionSetFiles';
 import { inwardLine, inwardNames, PART_KIND, readSet, type CollectionSet, type SetPartDoc } from './collectionSet';
-import { previewSet, runSet, SetStopped, type PartPreview, type SetHost, type SetPreview } from './collectionSetRun';
+import { previewSet, runSet, SetStopped, type SetReached, type PartPreview, type SetHost, type SetPreview } from './collectionSetRun';
 import { lastSetImport } from './collectionSetUndo';
 import { sayError } from './CircleUi';
 import { createLibrary, libraryKindOf, loadLibraries, openLibraries, type LibraryKind, type OpenLibrary } from './library';
@@ -37,6 +39,24 @@ const remembered = (name: string): Record<string, string> => { try { return JSON
 const ACCEPT = '.json,.zip,application/json,application/zip,audio/*,video/*,image/*,.vtt,.pdf';
 const SHOWN = 12;
 
+/** Everything a run may load on its way (the upload, the measuring, the rights, a new base). */
+const RUN_PARTS = (): Promise<unknown> => Promise.all([
+  import('../cogita/media/mediaStore'), import('../cogita/media/mediaFacts'), import('../scriptorium/sermons/pictures/measure'),
+  import('./rights/pictures'), import('./rights/onSave'), import('../cogita/baseDefaults')
+]);
+
+/** Why something stopped, in a sentence for people: what the service said, if it is one; `raw` is for whoever looks for the fault. */
+type Why = 'part' | 'net' | 'other';
+const whyOf = (e: unknown): { readonly why: Why | null; readonly says: string; readonly raw: string } => {
+  const raw = e instanceof Error ? e.message : String(e);
+  if (isMissingPart(e)) return { why: 'part', says: '', raw };
+  /* A fault of the service carries its number in the sentence. */
+  if (e instanceof WorkspaceError) return typeof (e.detail as { traceId?: unknown } | null)?.traceId === 'string' ? { why: 'other', says: '', raw } : { why: null, says: raw, raw };
+  return { why: e instanceof TypeError && /fetch|network|load failed/i.test(raw) ? 'net' : 'other', says: '', raw };
+};
+interface Stop extends ReturnType<typeof whyOf> { readonly reached: SetReached | null }
+
+interface Planned { readonly said: SetPreview; readonly space: ReadonlyMap<string, LibrarySpace>; readonly targets: ReadonlyMap<number, string> }
 interface Loaded { readonly set: CollectionSet; readonly docs: ReadonlyMap<number, unknown>; readonly open: OpenSet }
 
 /** Every collection I read, open and in step — and the ones the circles go to. */
@@ -74,6 +94,7 @@ async function openHost(me: Me, set: CollectionSet, areaOf: (circle: string) => 
     around: () => sources,
     isPublic,
     uploadMedium: async (lib, file, say) => (await import('../cogita/media/mediaStore')).uploadMedia(lib, file, say),
+    ready: RUN_PARTS,
     accentOf: async (file) => (await import('../scriptorium/sermons/pictures/measure')).accentOfFile(file)
   };
 }
@@ -84,13 +105,15 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
   const [errors, setErrors] = useState<readonly string[]>([]);
   const [assigned, setAssigned] = useState<Record<string, string>>({});
   const [ticks, setTicks] = useState<ReadonlySet<string>>(new Set());
-  const [preview, setPreview] = useState<{ readonly said: SetPreview; readonly space: ReadonlyMap<string, LibrarySpace>; readonly targets: ReadonlyMap<number, string> } | null>(null);
+  const [preview, setPreview] = useState<Planned | null>(null);
   const [stage, setStage] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ readonly text: string; readonly warnings: readonly string[] } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [stopped, setStopped] = useState<Stop | null>(null);
   const chosen = useRef<readonly File[]>([]);
   const gate = useMissingGate();
+  useKeepPage(loaded !== null || busy);
 
   const set = loaded?.set ?? null;
   const writable = areas.filter((a) => a.myLevel === 'write' || a.myLevel === 'admin');
@@ -119,7 +142,7 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
   const choose = async (files: readonly File[], beside: boolean) => {
     if (files.length === 0) return;
     const again = beside && preview !== null;
-    setErrors([]); setDone(null); setFailed(null); setPreview(null); setBusy(true); setStage(t('collectionSet.files.reading'));
+    setErrors([]); setDone(null); setFailed(null); setStopped(null); setPreview(null); setBusy(true); setStage(t('collectionSet.files.reading'));
     try {
       if (!beside) { setLoaded(null); setTicks(new Set()); }
       const all = beside ? [...chosen.current, ...files] : files;
@@ -143,8 +166,8 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
     void choose([new File([held.text], 'set.json', { type: 'application/json' })], false); // i18n-ignore: file name
   }, [held, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const plan = async (from: Loaded) => {
-    setBusy(true); setDone(null); setFailed(null); setStage(t('collectionSet.ui.planning'));
+  const plan = async (from: Loaded): Promise<Planned | null> => {
+    setBusy(true); setDone(null); setFailed(null); setStopped(null); setStage(t('collectionSet.ui.planning'));
     try {
       localStorage.setItem(REMEMBER + from.set.name, JSON.stringify(assigned));
       const host = await openHost(me, from.set, (c) => assigned[c]!, isPublic);
@@ -157,14 +180,16 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
         targets.set(x.part.index, id);
         if (x.files.count > 0) await loadFiles(id).then((f) => { space.set(id, { total: f.total, quota: f.quota }); }, () => undefined);
       }
-      setPreview({ said, space, targets });
-    } catch (e) { sayError(e); } finally { setBusy(false); setStage(''); }
+      const next = { said, space, targets };
+      setPreview(next);
+      return next;
+    } catch (e) { const w = whyOf(e); if (w.why === null) sayError(e); else setStopped({ ...w, reached: null }); return null; } finally { setBusy(false); setStage(''); }
   };
 
-  const save = async () => {
+  const save = async (preview: Planned | null) => {
     if (loaded === null || preview === null) return;
     try { gate.guard(preview.said); } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); return; }
-    setBusy(true); setFailed(null); setDone(null); setStage(t('collectionSet.ui.starting'));
+    setBusy(true); setFailed(null); setStopped(null); setDone(null); setStage(t('collectionSet.ui.starting'));
     try {
       const host = await openHost(me, loaded.set, (c) => assigned[c]!, isPublic);
       const r = await runSet({ set: loaded.set, docOf: docOf(loaded), open: loaded.open }, preview.said, host, setStage);
@@ -172,13 +197,22 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
       setDone({ text: t(r.changed ? 'collectionSet.ui.saved' : 'collectionSet.ui.nothingNew', { name: loaded.set.name }), warnings: [...r.warnings, ...left] });
       setPreview(null);
     } catch (e) {
-      setFailed(t('collectionSet.ui.stopped', { reason: e instanceof SetStopped || e instanceof Error ? e.message : String(e) }));
+      setStopped({ ...whyOf(e instanceof SetStopped ? e.cause : e), reached: e instanceof SetStopped ? e.reached : null });
       setPreview(null);
     } finally { setBusy(false); setStage(''); }
   };
 
+  /* The same files again, from where it stopped; what would have to be looked at first is shown instead. */
+  const goOn = async () => {
+    if (loaded === null) return;
+    const next = await plan(loaded);
+    if (next === null) return;
+    if (next.said.nothing) { setPreview(null); setDone({ text: t('collectionSet.ui.saved', { name: loaded.set.name }), warnings: [] }); return; }
+    if (ticked && !next.said.failed && fitsIn(next)) await save(next);
+  };
+
   const undo = async () => {
-    setBusy(true); setFailed(null); setStage(t('collectionSet.undo.reading'));
+    setBusy(true); setFailed(null); setStopped(null); setStage(t('collectionSet.undo.reading'));
     try {
       const rows = await openLibraries(me.ring, (await loadLibraries()).libraries);
       const stores = await Promise.all(rows.filter((r) => r.writes).map(async (r) => { const s = storeOf(me.ring, r); await s.sync().catch(() => undefined); return s; }));
@@ -199,8 +233,9 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
   const needTicks = set === null ? [] : set.circles.filter((c) => (assigned[c.id] ?? '') !== '' && othersRead(assigned[c.id]!));
   const ticked = needTicks.every((c) => ticks.has(c.id));
   /* What goes up into one collection, against its free space. */
-  const need = (x: PartPreview) => { const id = preview?.targets.get(x.part.index); const space = id === undefined ? undefined : preview?.space.get(id); return space === undefined || x.files.count === 0 ? null : spaceNeed(x.files.bytes, space); };
-  const fits = preview === null || preview.said.parts.every((x) => need(x)?.fits !== false);
+  const needIn = (p: Planned, x: PartPreview) => { const id = p.targets.get(x.part.index); const space = id === undefined ? undefined : p.space.get(id); return space === undefined || x.files.count === 0 ? null : spaceNeed(x.files.bytes, space); };
+  const fitsIn = (p: Planned): boolean => p.said.parts.every((x) => needIn(p, x)?.fits !== false);
+  const fits = preview === null || fitsIn(preview);
 
   return (
     <details ref={fold} className="wk-fold lib-set-import" data-collection-set="">
@@ -232,7 +267,7 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
           {set.circles.map((c) => (
             <section key={c.id}>
               <h4 className="wk-h4">{c.name} · {othersRead(assigned[c.id]!) ? t('collectionSet.ui.othersRead') : t('collectionSet.ui.onlyMe')}</h4>
-              {preview.said.parts.filter((x) => x.part.circle === c.id).map((x) => <PartView key={x.part.index} said={x} need={need(x)} />)}
+              {preview.said.parts.filter((x) => x.part.circle === c.id).map((x) => <PartView key={x.part.index} said={x} need={needIn(preview, x)} />)}
               {othersRead(assigned[c.id]!) && (
                 <label className="wk-check"><input type="checkbox" checked={ticks.has(c.id)} onChange={(e) => setTicks((s) => { const n = new Set(s); if (e.target.checked) n.add(c.id); else n.delete(c.id); return n; })} data-collection-set-tick={c.id} />{' '}{t('collectionSet.ui.tick', { name: c.name })}</label>
               )}
@@ -245,15 +280,41 @@ export function CollectionSetImport({ me, areas }: { me: Me; areas: readonly Are
             </details>
           )}
           {gate.options(preview.said)}
-          <button type="button" className="wk-btn" disabled={busy || !ticked || !fits || preview.said.failed || preview.said.nothing} onClick={() => void save()} data-collection-set-save="">{preview.said.nothing ? t('collectionSet.ui.nothingToSave') : t('collectionSet.ui.save')}</button>
+          <button type="button" className="wk-btn" disabled={busy || !ticked || !fits || preview.said.failed || preview.said.nothing} onClick={() => void save(preview)} data-collection-set-save="">{preview.said.nothing ? t('collectionSet.ui.nothingToSave') : t('collectionSet.ui.save')}</button>
         </div>
       )}
       <p className={stage === '' ? undefined : 'wk-note'} role="status" aria-live="polite" data-collection-set-stage="">{stage}</p>
       {failed !== null && <p className="wk-error" role="alert" data-collection-set-failed="">{failed}</p>}
+      {stopped !== null && !busy && <StoppedView stop={stopped} onGoOn={() => void goOn()} />}
       {done !== null && <div role="status" data-collection-set-done=""><p className="wk-done">{done.text}</p>{done.warnings.length > 0 && <MessageList className="wk-json-warn" lines={done.warnings} />}</div>}
       <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={() => void undo()} data-collection-set-undo="">{t('collectionSet.ui.undo')}</button>
       </div>
     </details>
+  );
+}
+
+/** A run that broke off: what is saved, what is not, why, and one button that goes on. */
+function StoppedView({ stop, onGoOn }: { stop: Stop; onGoOn: () => void }) {
+  const t = useT();
+  const { reached } = stop;
+  const list = (names: readonly string[]) => names.join(', ');
+  const none = reached === null || (reached.saved.length === 0 && reached.half === null);
+  return (
+    <div className="wk-warn" role="alert" data-collection-set-failed={stop.why ?? 'said'}>
+      <p><strong>{t(none ? 'collectionSet.stop.nothing' : 'collectionSet.stop.partly')}</strong> {stop.why === null ? stop.says : t(`collectionSet.stop.why.${stop.why}`)}</p>
+      {!none && (
+        <ul className="wk-list">
+          {reached.saved.length > 0 && <li>{t('collectionSet.stop.saved', { list: list(reached.saved) })}</li>}
+          {reached.half !== null && <li>{t('collectionSet.stop.half', { name: reached.half })}</li>}
+          {reached.left.length > 0 && <li>{t('collectionSet.stop.left', { list: list(reached.left) })}</li>}
+        </ul>
+      )}
+      <div className="wk-actions">
+        <button type="button" className="wk-btn" onClick={onGoOn} data-collection-set-on="">{t('collectionSet.stop.goOn')}</button>
+        {stop.why === 'part' && <button type="button" className="wk-btn wk-btn-line" onClick={() => window.location.reload()} data-collection-set-reload="">{t('collectionSet.stop.reload')}</button>}
+      </div>
+      {stop.raw !== stop.says && <details className="wk-fold"><summary>{t('collectionSet.stop.technical')}</summary><p className="lib-fold-body"><code>{stop.raw}</code></p></details>}
+    </div>
   );
 }
 

@@ -4,9 +4,11 @@
  * before, where the file or the delivery names it.
  */
 
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { isPiecedRef } from '../../../cogita/media/fileLimit';
+import { useRated } from '../../../cogita/media/rate';
+import { SpeedButton } from '../../../cogita/media/SpeedButton';
 import { useT } from '../../../core/i18n';
 import type { EntryData } from '../../../library/libraryKinds';
 import { Icon } from '../../../ui/icons';
@@ -66,6 +68,7 @@ export function StagePlayer({ track, page, openFile, length, title, quiet }: {
 
   /* a place on the board asks for a second before the recording is there */
   const { wanted, clear, media } = player;
+  const keep = useRated<HTMLAudioElement>(media);
   useEffect(() => { if (wanted === null || url !== null || state === 'loading') return; load(wanted); clear(); }, [wanted, url, state, load, clear]);
   useEffect(() => { if (quiet) media.current?.pause(); }, [quiet, media]);
 
@@ -92,13 +95,13 @@ export function StagePlayer({ track, page, openFile, length, title, quiet }: {
           aria-label={t('sermonShowcase.player.position')} aria-valuetext={whole === null ? undefined : t('sermonShowcase.player.at', { time: timeText(seconds), length: timeText(whole) })}
           onKeyDown={(e) => { const by = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10 }[e.key]; if (by === undefined || whole === null) return; e.preventDefault(); move(Math.max(0, Math.min(whole, seconds + by))); }}
           onChange={(e) => move(Number(e.target.value))} />
-        <p className="ss-time" role="status">
+        <div className="ss-foot"><p className="ss-time" role="status">
           {state === 'failed' ? t('sermonShowcase.player.failed') : loading ? t('sermonShowcase.player.loading')
             : whole === null ? t('sermonShowcase.player.listen') : <span aria-hidden="true">{playing || seconds > 0 ? `${timeText(seconds)} / ${timeText(whole)}` : timeText(whole)}</span>}
-        </p>
+        </p><SpeedButton /></div>
       </div>
       {url !== null && (
-        <audio key={round} ref={media as MutableRefObject<HTMLAudioElement | null>} src={url} preload="auto"
+        <audio key={round} ref={keep} src={url} preload="auto"
           onLoadedMetadata={(e) => {
             const el = e.currentTarget;
             if (Number.isFinite(el.duration)) setReal(el.duration);

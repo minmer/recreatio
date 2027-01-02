@@ -19,6 +19,7 @@ import type { P } from './route';
 import type { Scheme, SchemeItem } from './scheme';
 import { relationWord, spelled } from './spelled';
 import { endWords } from './SchemeOutline';
+import { isEmpty } from './standing';
 import { builtInBook, splitPlace, type TemplateBook } from './templates';
 import './scheme.css';
 
@@ -45,6 +46,8 @@ export interface SchemeStageProps {
   /** Above 0: the board is played once in the order of reading, each form with its movement; another number begins again, 0 stops. */
   readonly showing?: number;
   readonly onShown?: () => void;
+  /** Another number: the view goes back to the whole board. */
+  readonly home?: number;
   /** The reader moved the view, or put it back. */
   readonly onRoam?: (roamed: boolean) => void;
   /** The element whose small lines are shown (pointed at, focused, picked), or none. */
@@ -66,7 +69,7 @@ export const canvasMeasure: Measure = (text, size, weight, face) => {
 interface Spot { readonly id: string; readonly root: string; readonly inner: boolean; readonly item: SchemeItem; readonly box: Rect }
 
 export function SchemeStage(props: SchemeStageProps) {
-  const { scheme: given, book, state: told, purpose = 'show', back, focus: meant = null, onOpen, onPick, tip, picked = null, onBack, height = 'fill', label, onRoam, onNear, showing = 0, onShown } = props;
+  const { scheme: given, book, state: told, purpose = 'show', back, focus: meant = null, onOpen, onPick, tip, picked = null, onBack, height = 'fill', label, onRoam, onNear, showing = 0, onShown, home = 0 } = props;
   const t = useT();
   const host = useRef<HTMLDivElement>(null); const svg = useRef<SVGSVGElement>(null); const hits = useRef<SVGGElement>(null);
   const tipBox = useRef<HTMLDivElement>(null);
@@ -152,18 +155,21 @@ export function SchemeStage(props: SchemeStageProps) {
   const focus = useMemo(() => (shot === null ? meant : [shot.id]), [shot, meant]);
   useLayoutEffect(() => { engine.current?.setState(state ?? {}, motionLevel()); }, [state, laid]);
   const focusKey = focus === null ? '' : focus.join('|');
-  useEffect(() => { if (laid !== null) engine.current?.look(focus, motionLevel()); }, [focusKey, laid]); // eslint-disable-line react-hooks/exhaustive-deps
+  const homed = useRef(home);
+  useLayoutEffect(() => { if (homed.current !== home) { homed.current = home; engine.current?.goHome(motionLevel()); } }, [home]);
+  useLayoutEffect(() => { if (laid !== null) engine.current?.look(focus, motionLevel()); }, [focusKey, laid, home]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* -- what can be tapped */
+  /* -- what can be tapped: what is there */
+  const stands = state?.stands;
   const spots = useMemo((): Spot[] => {
     if (laid === null) return [];
     /* in the order in which the board is read */
     return laid.order.flatMap((id): Spot[] => {
       const { name: root, of } = splitPlace(id);
       const box = laid.boxes.get(id); const x = scheme.items.find((k) => k.id === root); const item = of === '' ? x : x?.child?.items.find((k) => k.id === of);
-      return box === undefined || item === undefined ? [] : [{ id, root, inner: of !== '', item, box }];
+      return box === undefined || item === undefined || isEmpty(stands?.get(id)) ? [] : [{ id, root, inner: of !== '', item, box }];
     });
-  }, [scheme, laid]);
+  }, [scheme, laid, stands]);
   const backBox = laid === null ? undefined : laid.texts.find((q) => q.id === '#back');
   const pickable = onPick !== undefined || onOpen !== undefined || tip !== undefined;
   const dragged = useRef(false);
@@ -180,7 +186,7 @@ export function SchemeStage(props: SchemeStageProps) {
   const speech = (s: Spot): string => {
     const of = s.inner ? scheme.items.find((x) => x.id === s.root)!.child! : scheme;
     const own = s.item.id;
-    const said = of.links.filter((l) => l.from === own || l.to === own).map((l) => { const w = l.label ?? relationWord(l.kind); return l.from === own ? `${w} ${endWords(of, l.to)}` : `${endWords(of, l.from)} ${w}`; });
+    const said = of.links.filter((l) => (l.from === own || l.to === own) && !isEmpty(stands?.get(`l:${s.inner ? `${s.root}/` : ''}${l.id}`))).map((l) => { const w = l.label ?? relationWord(l.kind); return l.from === own ? `${w} ${endWords(of, l.to)}` : `${endWords(of, l.from)} ${w}`; });
     const mark = purpose === 'show' || s.item.mark === undefined ? [] : [t(`scheme.mark.${s.item.mark}`)];
     const { name: row, of: column } = splitPlace(s.item.place);
     const cell = [of.rows.find((r) => r.id === row)?.name, of.columns.find((c) => c.id === column)?.name].filter((x) => x !== undefined && x !== '').map((x) => plainWords(x!)).join(', ');

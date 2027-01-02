@@ -9,6 +9,8 @@
  *                 2. part by part: Library, knowledge base, Scriptorium, Liturgia — first every record that takes it back
  *                    (`collectionSetUndo.ts`), then the entries in one save, then file by file (uploaded and attached at once)
  *                 It stops where it breaks; the same set again finds what is there and goes on.
+ *                 2027-01-02 — before the first write every part of the app it needs is loaded (`ready`); the copies for the assistant
+ *                 wait for its end (`aiWait.ts`); `SetStopped` says what is saved and what is not.
  * </code>
  *
  * WHERE A FILE GOES: only to the circle whose document names it (`collectionSetFiles.ts`), each circle its own copy.
@@ -36,6 +38,7 @@ import { PackageStopped, runPackage } from '../scriptorium/sermons/pictures/pack
 import type { ScriptoriumImportPlan } from '../scriptorium/scriptoriumJson';
 import { runScriptoriumImport } from '../scriptorium/work/workImport';
 import { pinAdditions } from './additionImport';
+import { beforeCopies } from './aiWait';
 import { CIRCLE_KIND, statementData, statementEntry, statementOf } from './circles';
 import { PART_KIND, widerOf, type CollectionSet, type SetPart, type SetPartDoc } from './collectionSet';
 import { allotFiles, type OpenSet } from './collectionSetFiles';
@@ -66,6 +69,8 @@ export interface SetHost {
   /** One file of a knowledge base, sealed and sent. */
   uploadMedium(lib: CogitaLibrary, file: File, say: (done: number, total: number) => void): Promise<MediaDoc>;
   accentOf?(file: File): Promise<string>;
+  /** Loads every part of the app the run is going to need: nothing is fetched for the first time once something was written. */
+  ready?(): Promise<unknown>;
 }
 
 export interface SetInput { readonly set: CollectionSet; readonly docOf: (p: SetPartDoc) => unknown; readonly open: Pick<OpenSet, 'files' | 'texts' | 'take'> }
@@ -229,7 +234,7 @@ function planKnowledge(doc: unknown, w: World): PartPlan | { error: string } {
       if (host === null) return warnings;
       const all = needs.reduce((n, x) => n + x.file.size, 0);
       let done = 0;
-      for (const [i, need] of needs.entries()) {
+      const one = async (i: number, need: (typeof needs)[number]): Promise<void> => {
         const tell = (bytes: number) => say(progressText(i + 1, needs.length, done + bytes, all));
         tell(0);
         const up = await host.uploadMedium(lib, await w.take(need.file.path), tell);
@@ -238,7 +243,8 @@ function planKnowledge(doc: unknown, w: World): PartPlan | { error: string } {
           await lib.saveBatch([{ sort: 'doc', kind: 'media', id: need.id, data: { ...had, file: up.file, mime: up.mime, ...(up.size === null ? {} : { size: up.size }), ...(up.duration === null ? {} : { duration: up.duration }) } }]);
         } catch (e) { if (up.file !== undefined) await store.removeFiles([up.file]); throw e; }
         done += need.file.size;
-      }
+      };
+      for (const [i, need] of needs.entries()) { try { await one(i, need); } catch (e) { throw new PackageStopped(true, i, e); } }
       return warnings;
     }
   };
@@ -340,17 +346,35 @@ export function homePart(set: CollectionSet): SetPartDoc {
   return set.parts[0]!;
 }
 
+/** How far a run came, in words for people ("Everyone · Scriptorium"). */
+export interface SetReached {
+  readonly saved: readonly string[];
+  /** Here the entries are saved, and files are still missing. */
+  readonly half: string | null;
+  readonly left: readonly string[];
+}
 /** The run stopped: what is saved stays, the same set again goes on. */
-export class SetStopped extends Error { constructor(readonly cause: unknown) { super(cause instanceof Error ? cause.message : String(cause)); } }
+export class SetStopped extends Error {
+  constructor(readonly cause: unknown, readonly reached: SetReached) { super(cause instanceof Error ? cause.message : String(cause)); }
+}
 
 /** `ticked`: the preview whose missing links the owner accepted — another link that finds no target stops the run before its part. */
-export async function runSet({ set, docOf, open }: SetInput, ticked: Pick<SetPreview, 'missing'>, host: SetHost, say: (line: string) => void): Promise<{ readonly changed: boolean; readonly continued: boolean; readonly warnings: readonly string[] }> {
+export function runSet(input: SetInput, ticked: Pick<SetPreview, 'missing'>, host: SetHost, say: (line: string) => void): Promise<SetRun> {
+  return beforeCopies(() => runParts(input, ticked, host, say));
+}
+
+export interface SetRun { readonly changed: boolean; readonly continued: boolean; readonly warnings: readonly string[] }
+
+async function runParts({ set, docOf, open }: SetInput, ticked: Pick<SetPreview, 'missing'>, host: SetHost, say: (line: string) => void): Promise<SetRun> {
   const allotted = allotFiles(set.parts.map((p) => ({ index: p.index, doc: docOf(p) })), open.files);
   const accepted = new Set(ticked.missing.map(linkPrint));
   const nameOf = (circle: string): string => set.circles.find((c) => c.id === circle)?.name ?? circle;
   const stores = new Map<string, LibraryStore>();
   const warnings: string[] = [];
+  const headOf = (p: SetPartDoc): string => `${nameOf(p.circle)} · ${t(`collectionSet.part.${p.part}`)}`;
+  let through = 0;
   try {
+    await host.ready?.();
     for (const p of set.parts) {
       let store = host.find(p.circle, p.part);
       if (store === null) {
@@ -382,14 +406,14 @@ export async function runSet({ set, docOf, open }: SetInput, ticked: Pick<SetPre
     let changed = journal.wrote;
     for (const p of set.parts) {
       const store = stores.get(keyOf(p.circle, p.part))!;
-      const head = `${nameOf(p.circle)} · ${t(`collectionSet.part.${p.part}`)}`;
+      const head = headOf(p);
       say(head);
       const aside = asideFor(set, p.circle, p.part, host.isPublic);
       const planned = await planPart(p, docOf(p), { store, sources: host.around(), isPublic: host.isPublic(p.circle), aside: aside === null ? null : stores.get(keyOf(aside, p.part)) ?? null, files: allotted.of.get(p.index) ?? [], texts: open.texts, take: open.take });
       if ('error' in planned) throw new WorkspaceError([head, planned.error].join(': '));
       const lost = planned.missing.filter((m) => m.unchecked !== true && !accepted.has(linkPrint(m)));
       if (lost.length > 0) throw new WorkspaceError(t('collectionSet.ui.newMissing', { count: lost.length, list: lost.slice(0, 5).map((m) => m.ref).join(', ') }));
-      if (planned.nothing) continue;
+      if (planned.nothing) { through += 1; continue; }
       changed = true;
       const steps = [];
       for (const x of planned.touches) steps.push(await journal.open(x.store, x.ids));
@@ -399,10 +423,12 @@ export async function runSet({ set, docOf, open }: SetInput, ticked: Pick<SetPre
         /* Also when it broke off: the record then says what really came in (without the network the planned one stays). */
         for (const step of steps) await step.close().catch(() => undefined);
       }
+      through += 1;
     }
     await journal.finish();
     return { changed, continued: journal.continued, warnings };
   } catch (e) {
-    throw new SetStopped(e instanceof PackageStopped ? e.cause : e);
+    const half = e instanceof PackageStopped && e.saved && set.parts[through] !== undefined ? headOf(set.parts[through]!) : null;
+    throw new SetStopped(e instanceof PackageStopped ? e.cause : e, { saved: set.parts.slice(0, through).map(headOf), half, left: set.parts.slice(half === null ? through : through + 1).map(headOf) });
   }
 }

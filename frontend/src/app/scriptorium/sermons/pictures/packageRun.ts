@@ -9,6 +9,7 @@
 import { removeFile } from '../../../cogita/files';
 import type { MediaRef } from '../../../cogita/schema';
 import { WorkspaceError } from '../../../core/session';
+import { beforeCopies } from '../../../library/aiWait';
 import type { LibraryImportPlan } from '../../../library/libraryJson';
 import type { LibEntry } from '../../../library/libraryKinds';
 import type { SaveInput } from '../../../library/libraryStore';
@@ -46,7 +47,9 @@ export class PackageStopped extends Error {
   constructor(readonly saved: boolean, readonly attached: number, readonly cause: unknown) { super('package: stopped'); }
 }
 
-export async function runPackage(run: PackageRun): Promise<{ lines: string[]; warnings: string[]; attached: number }> {
+export const runPackage = (run: PackageRun): Promise<{ lines: string[]; warnings: string[]; attached: number }> => beforeCopies(() => runFiles(run));
+
+async function runFiles(run: PackageRun): Promise<{ lines: string[]; warnings: string[]; attached: number }> {
   const { store, report } = run;
   const remove = run.remove ?? removeFile;
   const drop = (refs: readonly MediaRef[]) => Promise.all(refs.map((ref) => remove(store.libraryId, ref.file).catch(() => undefined)));

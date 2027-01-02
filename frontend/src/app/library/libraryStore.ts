@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
 import { idbDelete, idbForget, idbGet, idbKeys, idbPut } from '../core/idb';
 import { Pace } from '../core/steps';
+import { copyLater } from './aiWait';
 import { dropRows, keepRows, readRows } from './keptRows';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
@@ -1005,7 +1006,8 @@ export class LibraryStore implements Lookup {
         /* 2026-12-06 — beim ersten Öffnen: fehlt die Abschrift für AI, ist sie alt oder aus älterer Fassung, entsteht sie (`aiCatchUp`). */
         if (first && this.ring !== null && this.peerSource === null && this.scope === null && !this.notes && !this.aside) {
           const ring = this.ring;
-          void import('../aiAccess/aiAccess').then((m) => m.aiCatchUp(ring, this.areaId, this.libraryId)).catch(() => undefined);
+          const catchUp = () => { void import('../aiAccess/aiAccess').then((m) => m.aiCatchUp(ring, this.areaId, this.libraryId)).catch(() => undefined); };
+          if (!copyLater(this.libraryId, catchUp)) catchUp();
           /* 2026-12-10 — eine grosse Welt ohne (aktuelles) Verzeichnis bekommt eines, wenn ein Schreibender sie ganz öffnet. */
           if (openedLibraryKind(this.libraryId) === 'knowledge') void import('../cogita/worldIndexKeeper').then((m) => m.indexCatchUp(this)).catch(() => undefined);
         }
@@ -1121,6 +1123,7 @@ export class LibraryStore implements Lookup {
   private written(): void {
     const ring = this.ring;
     if (ring === null || this.scope !== null || this.notes) return;
+    if (copyLater(this.libraryId, () => this.written())) return;
     /* 2026-12-10 — eine grosse Welt: ihr versiegeltes Verzeichnis neu, wenn Ruhe ist (`cogita/worldIndexKeeper.ts`; nur Bazy wiedzy). */
     if (openedLibraryKind(this.libraryId) === 'knowledge') void import('../cogita/worldIndexKeeper').then((m) => m.indexWritten(this)).catch(() => undefined);
     void import('../aiAccess/aiAccess').then((m) => m.libraryWritten(ring, this.areaId, this.libraryId)).catch(() => undefined);
@@ -1316,6 +1319,7 @@ export class LibraryStore implements Lookup {
     if (this.notes) return null;
     const ring = this.ring;
     if (ring === null || this.scope !== null) return null;
+    if (copyLater(this.libraryId, () => this.refreshAiNow(all))) return null;
     const m = await import('../aiAccess/aiAccess');
     return m.libraryWrittenNow(ring, this.areaId, this.libraryId, all);
   }

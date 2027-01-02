@@ -387,7 +387,8 @@ const home = place();
     const roots = Q.boardsOfText(text.data).filter((b) => b.role === 'main').map((b) => b.board);
     const passages = Q.passagesOf(d.data);
     ok(roots.length === 1, 'one main board');
-    walked(passages, roots, look.board, text.data.title);
+    for (const rate of [1, 1.25, 1.5, 2]) walked(passages, roots, look.board, text.data.title, rate);
+    faster(passages, roots, look.board);
   }
   const main = deskOf(fresh).all().filter((e) => e.kind === 'text' && Q.boardsOfText(e.data).length > 0);
   ok(main.length === 2, 'two sermons were walked');
@@ -411,11 +412,30 @@ const home = place();
   eq(plan([['F#fx', 30]]).stops.map((s) => [W.boardOf(s), s.mark]), [['home', ['f/x']]], 'a block of the board is no board to go to');
   eq(names(W.planWalk(said([['A#a1', 20], ['B#b1', 20]]), ['A', 'B'], see).stops), ['A', 'A>B'], 'without a common board the first one stands in for the home');
 }
-/** One sermon on three clocks. Gives the boards it shows, one after the other. */
-function walked(passages, roots, look, name) {
-  const plan = W.planWalk(passages, roots, look);
-  const sound = W.walkOf(plan);
-  const read = W.readWalk(plan, (p) => p.quote);
+/** The speed is changed in the middle: at every second the picture stays where it is, no way is cut, every passage is still shown. */
+function faster(passages, roots, look) {
+  const frame = (list, at) => list[W.frameAt(list, at)];
+  const end = passages[passages.length - 1].to;
+  for (const [a, b] of [[1, 2], [2, 1], [1, 1.5]]) for (let at = 0; at < end; at += 1.7) {
+    const plan = W.planWalk(passages, roots, look, a); const was = W.walkOf(plan, a);
+    const now = frame(was, at); const s = plan.stops[now.stop];
+    const pin = s === undefined ? null : { passage: s.passage.id, trail: s.trail };
+    const next = W.atSpeed(was, W.planWalk(passages, roots, look, b, pin), b, at, b / a);
+    ok(W.sameTrail(frame(next, at).trail, now.trail) && frame(next, at).stop === now.stop, `${a}× → ${b}× at ${at.toFixed(1)} s: the picture stays`);
+    for (let i = 1; i < next.length; i += 1) { ok(next[i].at >= next[i - 1].at - 1e-9, `${a}× → ${b}×: in order`); ok(W.oneLeg(next[i - 1].trail, next[i].trail), `${a}× → ${b}× at ${at.toFixed(1)} s: one level at a time`); }
+    eq(next.filter((f) => f.passage !== undefined).map((f) => f.passage), passages.map((p) => p.id), `${a}× → ${b}× at ${at.toFixed(1)} s: every passage is shown once`);
+  }
+  const [slow, quick] = [1, 2].map((rate) => W.readWalk(W.planWalk(passages, roots, look, rate), (p) => p.quote, rate).passages);
+  const long = (list) => list.reduce((n, p) => n + p.to - p.from, 0);
+  ok(Math.abs(long(quick) * 2 - long(slow)) < 1e-6, 'without sound a passage is read in half the time at 2×');
+  ok(Math.abs(W.sameMoment(slow, quick, (slow[3].from + slow[3].to) / 2) - (quick[3].from + quick[3].to) / 2) < 1e-6, 'and the reading goes on in the same passage');
+}
+/** One sermon on three clocks. Gives the boards it shows, one after the other. `rate`: how fast the recording plays; what moves moves in real seconds. */
+function walked(passages, roots, look, title, rate = 1) {
+  const name = rate === 1 ? title : `${title} at ${rate}×`;
+  const plan = W.planWalk(passages, roots, look, rate);
+  const sound = W.walkOf(plan, rate);
+  const read = W.readWalk(plan, (p) => p.quote, rate);
   eq(plan.stops.map((s) => s.passage.id), passages.map((p) => p.id), `${name}: every passage is a stop`);
   /* by hand: from stop to stop, each way in its whole length */
   const hand = [{ trail: plan.home, mark: [] }];
@@ -423,17 +443,17 @@ function walked(passages, roots, look, name) {
   const shown = (frames) => frames.map((f) => `${f.trail.map((s) => s.board).join('>')} ${f.mark.join(' ')}`);
   eq(shown(sound), shown(read.frames), `${name}: with the recording and without sound the same frames`);
   eq(shown(sound), shown(hand), `${name}: and by hand`);
-  for (const [clock, frames, list] of [['recording', sound, passages], ['reading', read.frames, read.passages]]) {
+  for (const [clock, frames, list, k] of [['recording', sound, passages, rate], ['reading', read.frames, read.passages, 1]]) {
     for (let i = 1; i < frames.length; i += 1) {
       const [a, b] = [frames[i - 1], frames[i]];
       ok(b.at >= a.at - 1e-9, `${name}, ${clock}: in order`);
       ok(W.oneLeg(a.trail, b.trail), `${name}, ${clock}: one level at a time`);
-      if (!W.sameTrail(a.trail, b.trail)) { const next = frames.slice(i + 1).find((f) => !W.sameTrail(f.trail, b.trail) || f.passage !== undefined); if (next !== undefined) ok(next.at - b.at >= W.LEG - 1e-6, `${name}, ${clock}: no change is cut (${(next.at - b.at).toFixed(2)} s)`); }
+      if (!W.sameTrail(a.trail, b.trail)) { const next = frames.slice(i + 1).find((f) => !W.sameTrail(f.trail, b.trail) || f.passage !== undefined); if (next !== undefined) ok((next.at - b.at) / k >= W.LEG - 1e-6, `${name}, ${clock}: no change is cut (${((next.at - b.at) / k).toFixed(2)} s)`); }
     }
     for (const p of list) {
       const f = frames.find((x) => x.passage === p.id);
       ok(f !== undefined, `${name}, ${clock}: ${p.id} is shown`);
-      ok(f.at <= Math.max(p.from + 4.5, p.from), `${name}, ${clock}: ${p.id} is not late (${(f.at - p.from).toFixed(1)} s)`);
+      ok((f.at - p.from) / k <= 4.5, `${name}, ${clock}: ${p.id} is not late (${((f.at - p.from) / k).toFixed(1)} s)`);
       if (p.on.length > 0) ok(f.mark.length > 0 || p.on.every((o) => o.item === ''), `${name}, ${clock}: something is marked at ${p.id}`);
     }
   }

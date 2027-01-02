@@ -65,11 +65,12 @@ class Exporter {
     const groups = new Map<string, string>();
     for (const s of [...c.slides, ...c.entrances.flatMap((e) => e.slides), ...c.bridges.flatMap((b) => b.slides)]) for (const g of s.groups ?? []) if (!groups.has(g)) groups.set(g, await names.groupName(g, id));
     const slide = (s: Slide): Record<string, unknown> => ({
-      name: s.name, text: s.text, ...(s.drawing === undefined ? {} : { drawing: s.drawing }), ...(s.image === undefined ? {} : { image: { alt: s.image.alt } }), ...some('groups', (s.groups ?? []).map((g) => groups.get(g)!))
+      name: s.name, ...(s.picture === undefined ? {} : { picture: s.picture }), ...(s.says === undefined ? { text: s.text } : { says: s.says }), ...(s.drawing === undefined ? {} : { drawing: s.drawing }), ...(s.image === undefined ? {} : { image: { alt: s.image.alt } }), ...some('groups', (s.groups ?? []).map((g) => groups.get(g)!))
     });
     const questions: Record<string, unknown>[] = [];
     for (const q of c.questions) questions.push(await questionJson(q, (g) => names.groupName(g, id)));
     return {
+      ...some('pictures', (c.pictures ?? []).map((p) => ({ name: p.name, board: p.board }))),
       ...some('slides', c.slides.map(slide)),
       ...some('entrances', c.entrances.map((e) => ({ name: e.name, ...(e.title === undefined ? {} : { title: e.title }), needs: e.needs.map((t) => names.towerName(t)), ...some('slides', e.slides.map(slide)) }))),
       ...some('groups', c.groups.map((g) => ({ name: g.name, title: g.title }))),

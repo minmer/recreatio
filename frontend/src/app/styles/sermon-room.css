@@ -167,6 +167,7 @@ textarea.sm-transcript-area { width: 100%; box-sizing: border-box; font: inherit
 .sm-said > *, .sm-part > p, .sm-load { margin: 0; }
 .sm-load { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; }
 .sm-player { position: sticky; top: 0; z-index: 2; padding: var(--wk-space-2) 0; background: inherit; }
+.sm-speed { margin: 0; }
 .sm-track { display: grid; gap: var(--wk-space-1); }
 .sm-track-label { font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .sm-track audio, .sm-track video { width: 100%; }

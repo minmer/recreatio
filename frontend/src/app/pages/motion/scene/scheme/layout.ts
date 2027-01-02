@@ -20,6 +20,8 @@ export interface LaidLink {
   /** "l:<id>" (or "l:<item>/<id>" inside a child); what a form draws by itself: "r:<from>><to>". */
   readonly id: string;
   readonly from: string; readonly to: string; readonly kind: string; readonly sign: Sign;
+  /** An end that is a whole group of things: who they are. */
+  readonly fromAny?: readonly string[]; readonly toAny?: readonly string[];
   readonly pts: readonly P[];
   /** Where a head stands. */
   readonly head: 'end' | 'start' | 'both' | 'none';
@@ -331,7 +333,7 @@ function shape(l: Conn, pts: readonly P[], sign?: Sign, curved = false): LaidLin
   const r = RELATION.get(l.kind)!;
   const sg = sign ?? r.sign;
   const head = sg === 'both' ? 'both' : HEADS.has(sg) ? (r.reverse === true ? 'start' : 'end') : 'none';
-  return { id: l.id, from: l.from, to: l.to, kind: l.kind, sign: sg, pts, head, unit: l.u, ...(curved && pts.length > 8 ? { curved } : {}) };
+  return { id: l.id, from: l.from, to: l.to, kind: l.kind, sign: sg, pts, head, unit: l.u, ...(l.from.startsWith('@') ? { fromAny: l.a } : {}), ...(l.to.startsWith('@') ? { toAny: l.b } : {}), ...(curved && pts.length > 8 ? { curved } : {}) };
 }
 
 /** A line ends a little before what it leads to. */

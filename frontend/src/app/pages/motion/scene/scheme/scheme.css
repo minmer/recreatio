@@ -47,6 +47,7 @@
 .sch-never { display: none; fill: none; stroke: var(--sch-soft); stroke-width: 1; } .sch-never.is-never { display: inline; }
 .sch-link.is-now > .sch-line, .sch-link.is-now > .sch-head { stroke: var(--sch-accent); stroke-width: 2.2; } .sch-link.is-now > .sch-label text { fill: var(--sch-ink); }
 .sch-texts .is-away, .sch-links .is-away, .sch-signs .is-away, .sch-rules .is-away { opacity: 0.22; }
+.sch-svg .is-empty, .sch-svg .is-empty * { pointer-events: none; }
 
 /* what is tapped */
 .sch-hit rect { fill: transparent; stroke: none; } .sch-hit { outline: none; }

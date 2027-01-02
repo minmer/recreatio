@@ -3,7 +3,8 @@
  * has its number by now (`apply.ts`), so references are looked up here, each missing one at its place.
  */
 
-import type { BridgeContent, EntranceContent, QuestionContent, Slide, TowerContent } from '../content/content';
+import type { BridgeContent, EntranceContent, PictureContent, QuestionContent, Saying, Slide, TowerContent } from '../content/content';
+import { textOf } from '../content/says';
 import { towerOf } from '../core/ids';
 import type { RegionId, TowerId } from '../core/types';
 import { mergeRegion, partsOf } from '../world/stack';
@@ -14,6 +15,7 @@ import { GONE } from './names';
 import { Questions } from './question';
 import type { DocSlide, DocTower, InTower } from './shape';
 import { hiddenFrom } from './state';
+import { checkTold, readPicture } from './told';
 
 interface Numbered { readonly n: number; readonly name: string }
 type NamedDoc = { readonly name: string; readonly was?: string; readonly at: string };
@@ -82,6 +84,12 @@ export class Contents {
       return arrange(old.filter((x) => !out.includes(x.name)), made, (x) => x.n);
     };
 
+    /* -- Pictures that several slides use. */
+    const pictures = await lay('pictures', had.pictures ?? [], d.pictures, below?.pictures ?? [], async (p, old, n): Promise<PictureContent | null> => {
+      if (p.board === undefined) { if (old === undefined) say.error(`${p.at}.board`, 'missing', { field: 'board' }); return old === undefined ? null : { ...old, name: p.name }; }
+      return readPicture(p.board, `${p.at}.board`, p.name, say) === null ? null : { n, name: p.name, board: p.board as PictureContent['board'] };
+    });
+
     /* -- Slides: a name stands once in a tower, whether at its core, in an entrance or on a bridge. ---------- */
     const slidesHad: Slide[] = [...had.slides, ...had.entrances.flatMap((e) => e.slides), ...had.bridges.flatMap((b) => b.slides)];
     const slidesSaid: DocSlide[] = [...(d.slides ?? []), ...(d.entrances ?? []).flatMap((e) => e.slides ?? []), ...(d.bridges ?? []).flatMap((b) => b.slides ?? [])];
@@ -117,9 +125,34 @@ export class Contents {
     const rests = d.rests === undefined ? had.rests : d.rests.map((r) => { this.shelf(r.on, `${r.at}.on`, doc, 'error'); return { on: r.on, ...(r.place ? { place: r.place } : {}), ...(r.role ? { role: r.role } : {}) }; });
     /* Asked again: while references were looked up, groups may have been made up for checking. */
     const { groups } = await model.content(id);
+    /* -- Slides that are told: looked at once the pictures stand, also those the document does not name when their picture changes. */
+    const placeOf = new Map([...made].map(([at, s]) => [s.n, at]));
+    const calledNow = (name: string): string => (pictures.some((p) => p.name === name) ? name : d.pictures?.find((p) => p.was === name)?.name ?? name);
+    const told = (given: readonly Slide[]): readonly Slide[] => {
+      const slides = given.map((s) => (typeof s.picture === 'string' ? { ...s, picture: calledNow(s.picture) } : s));
+      /* One after another with the same picture: it goes on, so their sentences are one list. */
+      const goesOn = (k: number): boolean => typeof slides[k]?.picture === 'string' && slides[k]!.says !== undefined && slides[k + 1]?.says !== undefined && slides[k]!.picture === slides[k + 1]!.picture;
+      let from = 0;
+      return slides.map((s, k) => {
+        if (k > 0 && !goesOn(k - 1)) from = k;
+        if (s.says === undefined) return s;
+        let to = k; while (goesOn(to)) to += 1;
+        const name = typeof s.picture === 'string' ? s.picture : null, seen = d.pictures?.find((p) => p.name === name), cut = name !== null && d.remove?.pictures?.includes(name) === true;
+        const at = placeOf.get(s.n), near = slides.slice(from, to + 1).map((x) => placeOf.get(x.n)).find((x) => x !== undefined), said = at === undefined ? undefined : slidesSaid.find((x) => x.at === at);
+        const board = typeof s.picture === 'object' ? s.picture.board : name === null ? null : pictures.find((p) => p.name === name)?.board ?? [...(below?.pictures ?? [])].reverse().find((p) => p.name === name)?.board ?? null;
+        const before = slides.slice(from, k).flatMap((x) => x.says ?? []), whole = at ?? seen?.at ?? near ?? d.remove?.at ?? d.at;
+        if (near !== undefined || seen !== undefined || cut) {
+          if (name !== null && board === null) { const where = said?.picture != null ? `${whole}.picture` : cut ? `${d.remove!.at}.pictures` : whole; if (!report.has(doc, where)) say.error(where, 'pictureGone', { slide: s.name, name }); return s; }
+          const scheme = board === null ? null : readPicture(board, `${whole}.picture`, name ?? s.name, name === null ? say : { error: () => undefined, warn: () => undefined });
+          if (board === null || scheme !== null) checkTold(s.name, s.says, before, k === to, scheme, (i) => (said?.says != null ? `${at}.says[${i}]` : whole), said?.says != null ? `${at}.says` : whole, say);
+        }
+        return name !== null && board === null ? s : { ...s, text: textOf(s.says, board, before) };
+      });
+    };
+
     const content: TowerContent = {
-      id, slides: slidesOf(had.slides, d.slides), entrances: entrances.map((e) => (d.entrances?.some((x) => x.name === e.name) ? e : { ...e, slides: slidesOf(e.slides, undefined) })), groups, questions,
-      bridges: bridges.map((b) => (d.bridges?.some((x) => x.name === b.name) ? b : { ...b, slides: slidesOf(b.slides, undefined) })), ...(rests === undefined || rests.length === 0 ? {} : { rests })
+      id, slides: told(slidesOf(had.slides, d.slides)), entrances: entrances.map((e) => ({ ...e, slides: told(d.entrances?.some((x) => x.name === e.name) ? e.slides : slidesOf(e.slides, undefined)) })), groups, questions,
+      bridges: bridges.map((b) => ({ ...b, slides: told(d.bridges?.some((x) => x.name === b.name) ? b.slides : slidesOf(b.slides, undefined)) })), ...(pictures.length === 0 ? {} : { pictures }), ...(rests === undefined || rests.length === 0 ? {} : { rests })
     };
     model.contents.set(id, content);
     const ways = entrances.map((e): readonly [number, ...TowerId[]] => [e.n, ...e.needs]);
@@ -161,15 +194,24 @@ export class Contents {
       const id = await this.a.group(doc, ref, here, `${s.at}.groups[${i}]`);
       if (id !== null && towerOf(id) !== here) this.a.report.error(doc, `${s.at}.groups[${i}]`, 'missingGroup', { name: ref }); else if (id !== null && !groups.includes(id)) groups = [...groups, id];
     }
-    const text = s.text ?? old?.text ?? '';
+    const { error } = this.a.say(doc), says = s.says === undefined ? old?.says : s.says === null || s.says.length === 0 ? undefined : s.says.map(({ text: words, show, hide, back, highlight, above }): Saying =>
+      ({ text: words, ...Object.fromEntries(Object.entries({ show, hide, back, highlight }).filter(([, list]) => list !== undefined && list.length > 0)), ...(above === undefined ? {} : { above }) }));
+    const picture = s.picture === undefined ? old?.picture : s.picture ?? undefined;
+    /* The words stand once: what is told has no text of its own. */
+    if (says !== undefined && s.text !== undefined) error(`${s.at}.text`, 'saysAndText', { slide: s.name });
+    if (says === undefined && (picture !== undefined || (old?.says !== undefined && s.text === undefined))) error(`${s.at}.${picture === undefined ? 'text' : 'says'}`, 'missing', { field: picture === undefined ? 'text' : 'says' });
+    const text = says !== undefined ? textOf(says, null) : s.text ?? old?.text ?? '';
     const drawing = s.drawing === undefined ? old?.drawing : s.drawing ?? undefined;
     let image = s.image === null ? undefined : old?.image;
     if (s.image != null) { if (image === undefined) this.a.report.warn(doc, `${s.at}.image`, 'pictureMissing', { name: s.name }); else if (s.image.alt !== undefined) image = { ...image, alt: s.image.alt }; }
-    if (old === undefined && s.text === undefined && drawing === undefined) this.a.report.error(doc, `${s.at}.text`, 'missing', { field: 'text' });
+    if (drawing !== undefined && picture !== undefined) error(`${s.at}.picture`, 'twoPictures', { slide: s.name });
+    if (old === undefined && s.text === undefined && says === undefined && drawing === undefined) this.a.report.error(doc, `${s.at}.text`, 'missing', { field: 'text' });
     for (const words of typeof text === 'string' ? [text] : Object.values(text)) {
       for (const [, on] of words.matchAll(/!?\[\[?[^\]|\n]*\|([a-z0-9-]+:(?!\/\/)[^\],|\s]+)/g)) this.shelf(on!, `${s.at}.text`, doc, 'warn');
     }
-    return { n, name: s.name, text, ...(groups.length === 0 ? {} : { groups }), ...(drawing === undefined ? {} : { drawing }), ...(image === undefined ? {} : { image }) };
+    return {
+      n, name: s.name, text, ...(groups.length === 0 ? {} : { groups }), ...(drawing === undefined ? {} : { drawing }), ...(image === undefined ? {} : { image }), ...(says === undefined ? {} : { says }), ...(picture === undefined ? {} : { picture })
+    };
   }
 
   /** `lex:term` names a shelf of this world or of one beneath it. */

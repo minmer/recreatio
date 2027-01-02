@@ -4,7 +4,7 @@
  */
 
 import type {
-  BridgeContent, ChunkEntry, Circle, EntranceContent, FilterEntry, GroupContent, PackFile, QuestionContent, ReachFile, RegionEntry, SkeletonFile, Slide, Words, WorldEntry
+  BridgeContent, ChunkEntry, Circle, EntranceContent, FilterEntry, GroupContent, PackFile, PictureContent, QuestionContent, ReachFile, RegionEntry, SkeletonFile, Slide, Words, WorldEntry
 } from '../content/content';
 import type { Filter } from '../core/filters';
 import type { GroupId, LayerId, Question, QuestionId, Reach, RegionId, Tower, TowerId } from '../core/types';
@@ -131,6 +131,8 @@ export interface WorldTowerContent {
   /** As stored, for asking; for computing take `RegionContent.questions`. */
   readonly questions: readonly (QuestionContent & From & { readonly id: QuestionId })[];
   readonly bridges: readonly (BridgeContent & From)[];
+  /** From all layers, the upper ones last; `content/says.ts` names them. */
+  readonly pictures: readonly (PictureContent & From)[];
   readonly rests: readonly ({ readonly on: string; readonly place?: string; readonly role?: string } & From)[];
 }
 

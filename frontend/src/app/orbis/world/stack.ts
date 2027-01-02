@@ -350,7 +350,7 @@ export function mergeRegion(world: World, regionId: RegionId, files: readonly Re
     const from: From = { layer };
     const say = (code: Problem['code'], of: Problem['of'], at: string, target: string): void => { problems.push({ code, layer, of, at, target }); };
     let t = towers.get(tower.id) as Lists | undefined;
-    if (t === undefined) towers.set(tower.id, t = { id: tower.id, name: tower.name, title: tower.title, slides: [], entrances: [], groups: [], questions: [], bridges: [], rests: [] });
+    if (t === undefined) towers.set(tower.id, t = { id: tower.id, name: tower.name, title: tower.title, slides: [], entrances: [], groups: [], questions: [], bridges: [], pictures: [], rests: [] });
     t.slides.push(...said.slides.map((s) => ({ ...s, ...from })));
     for (const e of said.entrances) {
       const id = entranceId(tower.id, e.n, layer);
@@ -364,6 +364,7 @@ export function mergeRegion(world: World, regionId: RegionId, files: readonly Re
     for (const b of said.bridges) {
       if (world.towers.has(b.to) && (rank.get(layerOf(b.to)) ?? Infinity) <= rank.get(layer)!) t.bridges.push({ ...b, ...from }); else say('missing-tower', 'tower', tower.id, b.to);
     }
+    t.pictures.push(...(said.pictures ?? []).map((p) => ({ ...p, ...from })));
     t.rests.push(...(said.rests ?? []).map((r) => ({ ...r, ...from })));
     for (const q of said.questions) {
       const id = questionId(tower.id, q.n, layer);

@@ -17,6 +17,7 @@ import { timeText, type MediaDoc } from '../layers/layers';
 import type { CogitaLibrary } from '../store';
 import { CogitaContext } from '../ui';
 import { mediaSource, rememberMediaAccess } from './mediaStore';
+import { clampRate, RATES, useRate } from './rate';
 import './media.css';
 
 /** Was der Spieler von aussen steuern lässt (`onReady`) — der Odcinek hält an für eine Frage, springt für „Posłuchaj jeszcze raz". */
@@ -50,12 +51,9 @@ export interface MediaPlayerProps {
   readonly autoPlay?: boolean;
 }
 
-/** Die Geschwindigkeiten zur Wahl. */
-export const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 const BACK = 15;
 const AHEAD = 30;
 
-const RATE_KEY = 'recreatio.media.rate';
 const posKey = (fileId: string) => `recreatio.media.pos.${fileId}`;
 
 const readStored = (key: string): number | null => {
@@ -70,8 +68,6 @@ const writeStored = (key: string, v: number | null): void => {
     else globalThis.localStorage?.setItem(key, String(v));
   } catch { /* ohne Speicher: nur bis zum Neuladen */ }
 };
-
-const clampRate = (r: number): number => Math.min(2, Math.max(0.75, r));
 
 /** Den Zugang zu den Schlüsseln aus dem Zusammenhang der Baza anmelden (`mediaStore.ts`) — Spieler und Hochladen tun es. */
 export function useMediaAccess(lib: CogitaLibrary | null): void {
@@ -108,7 +104,7 @@ export function MediaPlayer({ media, kind, startAt, rate, onTime, onEnded, onRat
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState<number | null>(media.duration);
-  const [ownRate, setOwnRate] = useState<number>(() => clampRate(readStored(RATE_KEY) ?? 1));
+  const [ownRate, setOwnRate] = useRate();
   const [waiting, setWaiting] = useState(false);
   const shownRate = clampRate(rate ?? ownRate);
   const fileId = media.file?.file ?? '';
@@ -200,8 +196,7 @@ export function MediaPlayer({ media, kind, startAt, rate, onTime, onEnded, onRat
 
   const changeRate = (r: number) => {
     const next = clampRate(r);
-    if (rate === undefined) setOwnRate(next);
-    writeStored(RATE_KEY, next);
+    setOwnRate(next);
     if (el.current !== null) el.current.playbackRate = next;
     onRate?.(next);
   };
