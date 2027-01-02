@@ -39,6 +39,14 @@
     "statementFalse": "The statement is false.",
     "notSaved": "The answer is not saved yet."
   },
+  "later": {
+    "one": "Skip, ask in 3 hours",
+    "sound": "I can't listen now: skip everything with sound for 3 hours",
+    "waiting": { "one": "{count} question is skipped on this device.", "other": "{count} questions are skipped on this device." },
+    "silent": "Questions with sound are not asked here.",
+    "until": "Until {time}.",
+    "now": "Ask them now"
+  },
   "gains": {
     "won": "{tower}: {level}",
     "secure": { "one": "{count} more topic is secure", "other": "{count} more topics are secure" },

@@ -266,6 +266,8 @@ await warns('nothingToRemove', [inertia({ remove: { slides: ['never'] } })], 'to
 await warns('lossDropped', [q({ groups: ['law'] })], 'tower.questions[0].groups');
 await warns('shelfUnknown', [inertia({ slides: [{ name: 'law', text: 'See [[this|bib:entry]] and [[a page|https://example.org]].' }] })], 'tower.slides[0].text');
 await warns('pictureMissing', [inertia({ slides: [{ name: 'law', image: { alt: 'A puck' } }] })], 'tower.slides[0].image');
+await warns('soundWaits', [inertia({ slides: [{ name: 'law', audio: 'media/law.mp3' }] })], 'tower.slides[0].audio.package');
+await warns('onlyByEar', [inertia({ questions: [{ name: 'bus', audio: 'media/a.mp3' }, { name: 'puck', audio: { package: 'media/b.mp3' } }] })], 'tower.questions[0]');
 const options = (list, over = {}) => q({ ask: { form: 'one', prompt: 'x', options: list, correct: 0 }, mistakes: [], ...over });
 await warns('optionLengths', [options(['short', 'a very much longer option than that one'])], 'tower.questions[0]');
 await warns('rightLongest', [options(['the longest one', 'short', 'brief'])], 'tower.questions[0]');

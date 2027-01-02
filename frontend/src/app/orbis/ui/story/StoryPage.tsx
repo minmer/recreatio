@@ -166,7 +166,7 @@ export function Player({ session, open, fresh, title, onOver }: { readonly sessi
   const seen = useMemo(() => walk.way.filter(([name]) => { const type = stepOf(file, name)?.type; return type !== 'condition' && type !== 'set'; }).length, [walk, file]);
   if (step === undefined) return null;
   const key = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).closest('input, textarea, select, [role="slider"]') !== null) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).closest('audio, input, textarea, select, [role="slider"]') !== null) return;
     if (e.key === 'ArrowRight' && step.type !== 'question' && step.type !== 'choice') { e.preventDefault(); leave('next'); }
     if (e.key === 'ArrowLeft' && back !== null) { e.preventDefault(); to(again(file, walk.way.slice(0, back), facts)); }
   };
@@ -178,7 +178,7 @@ export function Player({ session, open, fresh, title, onOver }: { readonly sessi
       {hearing.note}
       <Step key={visit} session={session} open={open} step={step} first={moves.current === 0} hearing={hearing} />
       {step.type === 'question' ? (
-        <Asked key={`q${visit}`} session={session} open={open} step={step} outcome={outcome} setOutcome={setOutcome} number={moves.current} leave={leave} />
+        <Asked key={`q${visit}`} session={session} open={open} step={step} outcome={outcome} setOutcome={setOutcome} onSound={hearing.hush} number={moves.current} leave={leave} />
       ) : step.type === 'choice' ? (
         <div className="ors-choice" role="group" aria-label={t('orbisStory.choose')}>
           {optionsOf(step, walk, facts).map(({ option, done }) => (
@@ -224,8 +224,8 @@ function Step({ session, open, step, first, hearing }: { readonly session: Sessi
 }
 
 /** A question of a tower. A guess is checked and shown, and nothing of it is kept. */
-function Asked({ session, open, step, outcome, setOutcome, number, leave }: {
-  readonly session: Session; readonly open: OpenStory; readonly step: StoryStep; readonly outcome: Outcome | null; readonly setOutcome: (o: Outcome) => void; readonly number: number; readonly leave: (exit: string) => void;
+function Asked({ session, open, step, outcome, setOutcome, onSound, number, leave }: {
+  readonly session: Session; readonly open: OpenStory; readonly step: StoryStep; readonly outcome: Outcome | null; readonly setOutcome: (o: Outcome) => void; readonly onSound: (plays: boolean) => void; readonly number: number; readonly leave: (exit: string) => void;
 }) {
   const t = useT(), turn = useLoad<Turn | null>(() => open.turn(step), step.name), /* A question that cannot be shown stops nobody: it goes on as if it was right. */ right = useRef(1);
   const answer = async (given: Given) => {
@@ -238,7 +238,8 @@ function Asked({ session, open, step, outcome, setOutcome, number, leave }: {
   return (
     <>
       {step.predict === true ? <p className="orl-quiet">{t('orbisStory.predict')}</p> : <Gains session={session} outcome={outcome} />}
-      <QuestionStage session={session} turn={turn.value} number={number} onAnswer={answer} onNext={() => leave(exitOf(right.current))} explainRight />
+      <QuestionStage session={session} turn={turn.value} number={number} onAnswer={answer} onNext={() => leave(exitOf(right.current))} onSound={onSound} explainRight
+        onSkip={(sound) => { session.skip(turn.value!, sound); leave('right'); }} />
     </>
   );
 }

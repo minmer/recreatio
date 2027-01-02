@@ -14,9 +14,9 @@ import type { Given, Outcome, SavedGoal, TowerPage, TreeAction, TreeVisit, Turn 
 export class Trees {
   /**
    * Towers with which the learner is through although fewer than 70 percent of all groups are shown, because nobody can ask about the others
-   * now. Otherwise the tree would suggest them for ever. Only for this session.
+   * now. Otherwise the tree would suggest them for ever. Only for this session, and only until questions that were put off are asked again (`later.ts`).
    */
-  readonly passed = new Set<TowerId>();
+  readonly passed = new Map<TowerId, number>();
   /** Where a part of the world is chosen: towers of the tree that are not won, but nothing has to be done for them. `null`: not looked at yet. */
   through: Set<TowerId> | null = null;
 
@@ -32,7 +32,7 @@ export class Trees {
     const { standing } = this.desk;
     /* A tower nobody touched needs no computing. */
     const p = standing.touched(tower.id) ? progressOf(tower, this.desk.levelOf(tower.id), standing.knowing, this.desk.now()) : { done: false, shown: 0, asked: false };
-    return this.passed.has(tower.id) ? { ...p, done: true } : p;
+    return (this.passed.get(tower.id) ?? 0) > this.desk.now() ? { ...p, done: true } : p;
   };
 
   async build(goals: readonly SavedGoal[]): Promise<Tree> {
@@ -80,7 +80,7 @@ export class VisitOf implements TreeVisit {
           /* Not because of what the learner knows, only because the questions cannot be loaded. */
           if (trouble !== null) throw trouble;
           if (step.do === 'explain') return { do: 'explain', page: await this.page() };
-          if (!this.trees.progress(this.rules).done) this.trees.passed.add(this.tower);
+          if (!this.trees.progress(this.rules).done) this.trees.passed.set(this.tower, desk.later.next);
           return { do: 'on', tower: this.tower };
         }
         const ask = step.ask as Asked;
@@ -110,6 +110,7 @@ export class VisitOf implements TreeVisit {
     this.coming = null;
     return outcome;
   }
+  skip(turn: Turn, sound = false): void { if (turn === this.turn) { this.desk.later.put(turn.question, sound); this.again(); } }
   unknown(): void { this.visit.unknown(); this.again(); }
   explained(): void { this.visit.explained(); this.again(); }
   private again(): void { this.turn = null; this.coming = null; }

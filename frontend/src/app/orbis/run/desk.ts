@@ -6,7 +6,7 @@
 import { newId } from '../../core/ids';
 import { t } from '../../core/i18n';
 import { cardOf } from '../questions/card';
-import type { QuestionContent } from '../content/content';
+import { needsEar, type QuestionContent } from '../content/content';
 import { towerOf } from '../core/ids';
 import type { Facts } from '../core/knowing';
 import { Outlook } from '../core/outlook';
@@ -15,6 +15,7 @@ import type { Round } from '../core/wins';
 import { faultText, passes, type Fault } from '../store/faults';
 import type { World } from '../world/world';
 import type { Given, Outcome, Trouble, Turn } from './session';
+import { Later } from './later';
 import { knownFrom, type Known, type Loaded, type Shelf } from './shelf';
 import type { Standing } from './standing';
 
@@ -30,7 +31,7 @@ export const troubleOf = (faults: readonly Fault[]): SessionTrouble | null => {
 export type Asked = Pick<Question, 'id' | 'direct' | 'mistakes'> & { readonly reach: Reach };
 export const askOf = (id: QuestionId, f: Facts): Asked => ({ id, direct: f.direct, mistakes: f.mistakes, reach: f.reach });
 
-export interface DeskIn { readonly world: World; readonly standing: Standing; readonly shelf: Shelf; readonly now: () => number; readonly random: Random }
+export interface DeskIn { readonly world: World; readonly standing: Standing; readonly shelf: Shelf; readonly now: () => number; readonly random: Random; /** What was put off; left out: nothing is. */ readonly later?: Later }
 
 export class Desk implements DeskIn {
   readonly world: World;
@@ -38,10 +39,11 @@ export class Desk implements DeskIn {
   readonly shelf: Shelf;
   readonly now: () => number;
   readonly random: Random;
+  readonly later: Later;
   /** What a turn was made from. */
   private readonly facts = new WeakMap<Turn, Known>();
 
-  constructor(from: DeskIn) { this.world = from.world; this.standing = from.standing; this.shelf = from.shelf; this.now = from.now; this.random = from.random; }
+  constructor(from: DeskIn) { this.world = from.world; this.standing = from.standing; this.shelf = from.shelf; this.now = from.now; this.random = from.random; this.later = from.later ?? new Later(from.now); }
 
   /** The tower with the groups that count. Asked for one that is not there: a sentence. */
   tower(id: TowerId): Tower {
@@ -105,9 +107,16 @@ export class Desk implements DeskIn {
     return { content, loaded };
   }
 
-  /** `null`: it cannot be shown (a form Orbis does not know, no numbers that fit); then it is left out. */
+  /**
+   * `null`: it cannot be shown (a form Orbis does not know, no numbers that fit, its sound is still missing) or the learner put it off; then it is left
+   * out. A story is told in one piece: it asks what was put off all the same.
+   */
   async turn(ask: Asked, place: Place, influence?: number): Promise<Turn | null> {
+    const inStory = place.way === 'path' && place.story !== undefined;
+    if (!inStory && this.later.has(ask.id)) return null;
     const { content, loaded } = await this.content(ask.id);
+    const ear = needsEar(content);
+    if ((ear && content.audio!.file === undefined) || (!inStory && this.later.has(ask.id, ear))) return null;
     const { language } = this.world, { sieve } = this.standing, home = towerOf(ask.id);
     const told = (g: GroupId): boolean => sieve.on(g) || !sieve.there(home);
     const shown: Asked = sieve.scope === null || [...ask.direct, ...ask.reach.map((c) => c.group)].every(told) ? ask : { ...ask, direct: ask.direct.filter(told), reach: ask.reach.filter((c) => told(c.group)) };

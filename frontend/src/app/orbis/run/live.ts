@@ -32,6 +32,7 @@ import { notThisOne } from './whoHere';
 import type { Filters } from '../core/filters';
 import type { Past } from '../store/carried';
 import { fewest, freeOf, needsBy, wayTo, type Needs } from './ways';
+import type { Later, PutOff } from './later';
 import { isVisit } from '../store/place';
 import { takeVisit } from '../store/visitAlong';
 
@@ -56,6 +57,8 @@ export interface LiveIn {
   readonly linkName?: string | null;
   readonly now: () => number;
   readonly random: Random;
+  /** What was put off on this device. */
+  readonly later?: Later;
   /** May a part of the world be chosen here? If not, what is stored stays as it is and the whole world is shown. */
   readonly choosing: boolean;
   /** Made already, because that takes a moment in a large world. */
@@ -97,7 +100,8 @@ export class LiveSession implements Session {
     this.doc = doc;
     const contents = new Contents(stack, undefined, world), shelf = new Shelf(world, contents);
     this.standing = new Standing({ world, learner, shelf, stand: stand(stack.layers), kept: from.kept, spacing: () => this.spacing.spacing, choice: () => (from.choosing ? doc.doc.choice ?? null : null), filters: from.filters ?? null, now, changed: () => { this.changed(); } });
-    this.desk = new Desk({ world, standing: this.standing, shelf, now, random });
+    this.desk = new Desk({ world, standing: this.standing, shelf, now, random, ...(from.later === undefined ? {} : { later: from.later }) });
+    this.desk.later.changed = () => { this.changed(); };
     this.trees = new Trees(this.desk);
     this.pictures = new Pictures(stack.layers);
     if (world.stories.length > 0) this.stories = new Stories({ world, standing: this.standing, desk: this.desk, doc, contents, layers: stack.layers, now, changed: () => { this.changed(); } });
@@ -186,6 +190,10 @@ export class LiveSession implements Session {
     return ask === undefined ? null : this.desk.turn(ask, { way: 'path', at: tower });
   }
   practise(tower: TowerId, turn: Turn, given: Given): Promise<Outcome> { return this.desk.give(turn, given, { way: 'path', at: tower }); }
+
+  skip(turn: Turn, sound = false): void { this.desk.later.put(turn.question, sound); }
+  get putOff(): PutOff | null { return this.desk.later.state; }
+  askNow(): void { this.trees.passed.clear(); this.desk.later.clear(); }
 
   /* -- Runs -------------------------------------------------------------------------------------------------------- */
 
@@ -336,7 +344,7 @@ export class LiveSession implements Session {
     this.pictures.close();
     this.stories?.close();
     this.desk.shelf.clear();
-    await Promise.all([keep, this.learner.flush().catch(() => undefined).then(() => this.learner.keepCopies()).catch(() => undefined), this.doc.save().catch(() => undefined)]);
+    await Promise.all([keep, this.learner.flush().catch(() => undefined).then(() => this.learner.keepCopies()).catch(() => undefined), this.desk.later.quiet(), this.doc.save().catch(() => undefined)]);
   }
 }
 

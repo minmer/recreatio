@@ -4,6 +4,7 @@
  * the ones answered before (their facts are here), and all questions of the first few regions, so that new ones come too.
  */
 
+import { needsEar } from '../content/content';
 import { mayAsk, repetition, type Inside, type Sequence } from '../core/choose';
 import { dueInTree, treeRepetition, type Tree, type TreeWorld } from '../core/tree';
 import type { GroupId, RegionId, TowerId } from '../core/types';
@@ -22,7 +23,7 @@ export interface Plan {
   readonly make: (asks: readonly Asked[], asked: { readonly times: ReadonlyMap<string, number>; readonly last?: string }) => Sequence;
 }
 
-/** All questions with which these towers can be brought back. */
+/** All questions with which these towers can be brought back now; what the learner put off is not asked and not counted. */
 async function questionsFor(desk: Desk, towers: readonly TowerId[], inside: Inside): Promise<Asked[]> {
   const found = new Map<string, Asked>();
   const { sieve } = desk.standing;
@@ -33,8 +34,11 @@ async function questionsFor(desk: Desk, towers: readonly TowerId[], inside: Insi
     .filter((r) => partsOf(desk.world, r).reduce((n, { entry }) => n + entry.packs.length, 0) <= SMALL).slice(0, REGIONS);
   const loads = towers.length === 1 ? [desk.shelf.about(towers[0]!)] : regions.map((r) => desk.shelf.region(r));
   /* Without a network the questions answered before have to do. */
-  for (const loaded of await Promise.all(loads)) for (const q of await desk.offered(loaded)) found.set(q.id, q);
-  const asks = [...found.values()].filter((q) => mayAsk(q, inside, desk.opens));
+  for (const loaded of await Promise.all(loads)) {
+    if (desk.later.state?.sound === true) for (const tower of loaded.content.towers.values()) for (const q of tower.questions) if (needsEar(q)) desk.later.has(q.id, true);
+    for (const q of await desk.offered(loaded)) found.set(q.id, q);
+  }
+  const asks = [...found.values()].filter((q) => !desk.later.has(q.id) && mayAsk(q, inside, desk.opens));
   await desk.prepare(asks, towers);
   return asks;
 }

@@ -21,6 +21,8 @@ import { planState } from '../../store/planState';
 import { mergeRegion } from '../../world/stack';
 import type { RegionContent, RegionFiles, World, WorldTowerContent } from '../../world/world';
 import { Loading } from '../../../ui/Loading';
+import { needsEar } from '../../content/content';
+import { SoundBox } from '../SoundBox';
 import { SlideFace } from '../SlideFace';
 import { wordsOf } from '../wordsOf';
 import { towerName } from './authorModel';
@@ -99,6 +101,7 @@ export function TowerRead({ stack, world, id, picture, onMap }: {
   const stored = tower.questions;
   const slide = (s: Slide & { layer: string }, i: number) => (
     <article key={`${s.layer}:${s.n}`} className="aut-slide" onClickCapture={() => { tapped.current = `${s.layer}:${s.n}`; }}>
+      {s.audio !== undefined && <SoundBox sound={s.audio} url={picture} language={t.lang} fallback={world.language} words="shown" author />}
       <SlideFace slide={s} language={t.lang} fallback={world.language} identity={`${id}:${s.n}:${i}`} pictureUrl={picture} lookup={lookup(s.layer)} />
       {entry?.under === `${s.layer}:${s.n}` && <ReferenceCard reference={entry.reference} onClose={() => setEntry(null)} />}
     </article>
@@ -146,6 +149,7 @@ export function TowerRead({ stack, world, id, picture, onMap }: {
           return (
             <li key={qid} data-aut-question={said.name}>
               <p><strong>{String(data.prompt ?? data.task ?? said.name)}</strong> <small>{said.name} · {String(data.form ?? 'text')}</small></p>
+              {said.audio !== undefined && <><SoundBox sound={said.audio} url={picture} language={t.lang} fallback={world.language} words="shown" author /><p className="wk-note">{t(needsEar(said) ? 'orbisAuthor.tower.byEar' : 'orbisAuthor.tower.aloud')}</p></>}
               {options.length > 0 && <ul>{options.map((o, i) => <li key={i}>{right.has(i) ? <strong>{t('orbisAuthor.tower.right', { answer: o })}</strong> : o}</li>)}</ul>}
               {Array.isArray(data.answers) && <p>{t('orbisAuthor.tower.right', { answer: (data.answers as unknown[]).join(' · ') })}</p>}
               <p>{t('orbisAuthor.tower.tests', { list: said.direct.map(groupTitle).join(', ') })}</p>

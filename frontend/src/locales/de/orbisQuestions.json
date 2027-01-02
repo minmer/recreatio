@@ -27,6 +27,13 @@
     "varies": "Mit Parametern ändert sich die Antwort; eine feste falsche Antwort lässt sich nicht nennen.",
     "formHasNone": "Diese Frageart kann einen Fehler nicht vom anderen unterscheiden."
   },
+  "sound": {
+    "label": "Ton",
+    "opening": "Der Ton wird geöffnet…",
+    "failed": "Der Ton ließ sich nicht öffnen.",
+    "words": "Was zu hören ist, als Text",
+    "missing": "Der Ton „{name}“ fehlt noch. Importiere ihn in einem ZIP mit dem Dokument."
+  },
   "slide": {
     "pictureOpening": "Bild wird geöffnet…",
     "pictureFailed": "Das Bild ließ sich nicht öffnen.",

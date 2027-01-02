@@ -6,6 +6,7 @@ import { useT } from '../../../core/i18n';
 import type { Outcome, Run, Session } from '../../run/session';
 import { Screen, Trouble, useArrive, useLoad, useNames, useRevision, Wait, type Go } from './common';
 import { MAP, towerPath, TREE } from './paths';
+import { PutOffNote } from './PutOffNote';
 import { RunEnd } from './RunEnd';
 import { Running } from './Running';
 
@@ -48,6 +49,7 @@ function Round({ session, run: { kind, at, of = 'region' }, go }: RunViewProps) 
       <section className="orl-end" data-orl-nothing="">
         <h2 ref={heading} tabIndex={-1} className="wk-h2">{t('orbisLearn.run.nothingDue')}</h2>
         <p className="orl-lede">{t('orbisLearn.run.nothingDueSays')}</p>
+        <PutOffNote session={session} onAsk={() => setAgain((n) => n + 1)} />
         <div className="orl-actions"><button type="button" className="wk-btn orl-main" onClick={() => go(backPath)}>{back}</button></div>
       </section>
     ) : (

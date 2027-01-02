@@ -14,6 +14,9 @@ import type { Outcome as Checked } from '../../../cogita/check';
 import { useT } from '../../../core/i18n';
 import { TexText } from '../../../ui/tex/Tex';
 import { cardOf } from '../../questions/card';
+import { needsEar } from '../../content/content';
+import { wordsOf } from '../wordsOf';
+import { SoundBox } from '../SoundBox';
 import { matchMistake } from '../../questions/answerKey';
 import type { Card } from '../../../cogita/cardBasics';
 import type { Given, Session, Turn } from '../../run/session';
@@ -32,6 +35,10 @@ export interface StageProps {
   /** Saves the answer. */
   readonly onAnswer: (given: Given) => Promise<unknown>;
   readonly onNext: () => void;
+  /** "Not now, ask me in three hours": no answer. `sound`: everything that needs hearing. Whoever gives it puts off and goes on. */
+  readonly onSkip: (sound: boolean) => void;
+  /** Its sound begins or stops. */
+  readonly onSound?: (plays: boolean) => void;
   /** The tree: no answer is recorded, the explanation comes instead. */
   readonly onUnknown?: () => void;
   readonly unknownLabel?: string;
@@ -40,7 +47,7 @@ export interface StageProps {
   readonly explainRight?: boolean;
 }
 
-export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnknown, unknownLabel, straightMs = STRAIGHT_MS, explainRight = false }: StageProps) {
+export function QuestionStage({ session, turn, number, onAnswer, onNext, onSkip, onSound, onUnknown, unknownLabel, straightMs = STRAIGHT_MS, explainRight = false }: StageProps) {
   const t = useT();
   const card = useMemo(() => cardOf(turn.content, turn.seed, t.lang, session.world.language), [turn, t.lang, session]);
   const [state, setState] = useState<'open' | 'answered' | 'unknown'>('open');
@@ -76,7 +83,7 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
     setRight(outcome.correct);
     save({ right: outcome.correctness, ...(key === undefined ? {} : { key }) });
     if (!outcome.correct) return;
-    const reading = explainRight ? (card!.explanation ?? '').trim().length : 0;
+    const reading = explainRight ? (card!.explanation ?? '').trim().length + wordsOf(turn.content.audio?.words, t.lang, session.world.language).length : 0;
     timer.current = window.setTimeout(advance, Math.max(straightMs, Math.min(READ_MOST_MS, reading * PER_CHARACTER_MS)));
   };
 
@@ -94,7 +101,7 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
   }, [state, right]);
 
   /* Enter goes on from wherever it is read; a tap does while a right answer is only waiting. */
-  const control = (at: EventTarget) => (at as Element).closest('button, a, input, textarea, select, summary') !== null;
+  const control = (at: EventTarget) => (at as Element).closest('button, a, input, textarea, select, summary, audio') !== null;
 
   /* The keyboard goes to the question: its field or first choice. */
   useEffect(() => {
@@ -118,11 +125,13 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
       </div>
     );
   }
-  const done = state !== 'open';
+  const done = state !== 'open', ear = needsEar(turn.content);
+  const skip = (sound: boolean) => { if (left.current) return; left.current = true; onSkip(sound); };
   return (
     <div ref={root} className={`orl-q${number > 0 ? ' mo-next' : ''}${done ? ' is-answered' : ''}${right ? ' is-right' : ''}${explainRight ? ' is-explaining' : ''}`} tabIndex={-1} data-orl-question={turn.question}
       onKeyDown={(e) => { if (done && e.key === 'Enter' && !e.repeat && !control(e.target)) { e.preventDefault(); advance(); } }}
       onClick={(e) => { if (done && right && !control(e.target) && (window.getSelection()?.isCollapsed ?? true)) advance(); }}>
+      {turn.content.audio !== undefined && <SoundBox sound={turn.content.audio} url={(file, mime) => session.picture(file, mime)} language={t.lang} fallback={session.world.language} words={done && (explainRight || !right) ? 'shown' : 'not'} {...(onSound === undefined ? {} : { onPlaying: onSound })} />}
       {state === 'unknown' ? (
         <section className="cg-face" aria-live="polite">
           <CardPrompt parts={card.prompt} />
@@ -139,6 +148,8 @@ export function QuestionStage({ session, turn, number, onAnswer, onNext, onUnkno
       {state === 'open' && (
         <div className="orl-dunno">
           <button type="button" className="wk-link-btn" onClick={dunno} data-orl-unknown="">{unknownLabel ?? t('orbisLearn.question.unknown')}</button>
+          <button type="button" className="wk-link-btn" onClick={() => skip(false)} data-orl-later="">{t('orbisLearn.later.one')}</button>
+          {ear && <button type="button" className="wk-link-btn" onClick={() => skip(true)} data-orl-later="sound">{t('orbisLearn.later.sound')}</button>}
         </div>
       )}
       {unsaved !== null && (

@@ -3,7 +3,7 @@
 import { isObject } from '../../core/jsonKit';
 import { readInnerId, readTowerId } from '../core/ids';
 import type {
-  BridgeContent, EntranceContent, GroupContent, PackFile, PictureContent, QuestionContent, ReachFile, Saying, SkeletonFile, SkeletonRow, Slide, TowerContent
+  BridgeContent, EntranceContent, GroupContent, PackFile, PictureContent, QuestionContent, ReachFile, Saying, SkeletonFile, SkeletonRow, Slide, Sound, TowerContent
 } from '../content/content';
 import { count, finite, items, strings, text, words, type Miss } from './read';
 

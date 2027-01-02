@@ -29,6 +29,7 @@ import { layersOf, openStack, type Stack } from '../store/openStack';
 import { mergeWorld } from '../world/stack';
 import { troubleOf } from './desk';
 import { LiveSession } from './live';
+import { Later } from './later';
 import { inSteps } from './pieces';
 import type { Trouble } from './session';
 import { linkLearner, type Candidate, type LinkFound } from './whoHere';
@@ -115,10 +116,12 @@ export async function openSession(ring: Ring | null, layerId: LayerId, options: 
   const doc = new LearnerDoc(top.library, holder, () => { session?.docHeard(); });
   const here = doc.here().catch(() => undefined);
   const pulled = here.then(() => doc.pull()).catch(() => false);
+  const later = new Later(now, { world: top.library, holder });
   const [kept] = await Promise.all([
     keptComputed(top.library, holderKey(holder), null).catch(() => null),
     /* Known here: then nobody waits for the service. */
-    here.then(() => (doc.doc.place !== null || doc.doc.goals.at > 0 ? undefined : Promise.race([pulled, new Promise((done) => { setTimeout(done, DOC_WAIT); })])))
+    here.then(() => (doc.doc.place !== null || doc.doc.goals.at > 0 ? undefined : Promise.race([pulled, new Promise((done) => { setTimeout(done, DOC_WAIT); })]))),
+    later.load()
   ]);
   const world = mergeWorld(layersOf(stack));
   const learner = new OrbisLearner(top.library, stack.layers.map((l) => l.library), holder, new Map(stack.layers.map((l) => [l.library, restoredIn(l)])),
@@ -127,7 +130,7 @@ export async function openSession(ring: Ring | null, layerId: LayerId, options: 
   const choice = choosing && world.filters.length > 0 ? doc.doc.choice ?? null : null;
   let filters: Filters | null = null;
   if (choice !== null && !nothingOn(choice)) { filters = await inSteps(Filters.of(world, world.filters)) ?? null; await inSteps(filters!.choosing(choice)); }
-  session = new LiveSession({ stack, world, learner, doc, kept, linkName: name, now, choosing, filters, random: options.random ?? { next: Math.random } });
+  session = new LiveSession({ stack, world, learner, doc, kept, linkName: name, now, later, choosing, filters, random: options.random ?? { next: Math.random } });
   return { session };
 }
 

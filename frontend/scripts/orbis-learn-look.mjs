@@ -127,6 +127,9 @@ function answer(turn: any, given: any) {
     won: got ? [{ tower: towerOf(g), level: got, by: 'moment' }] : [], groups: [{ id: g, before, after }] }, 30);
 }
 
+const off = new Set<string>();
+const putOff = (turn: any) => { off.add(turn.question); changed(); };
+
 function runOf(kind: string, at: string | null, ids: string[], towers: string[]) {
   const queue = [...ids];
   const right = new Set<string>();
@@ -144,6 +147,7 @@ function runOf(kind: string, at: string | null, ids: string[], towers: string[])
       return later({ question: id, content: contentOf(id), seed: id + ':' + asked, place: { way: kind === 'tree-repeat' ? 'repeat' : kind, at: at ?? undefined }, influence: 1, groups });
     },
     answer: (turn: any, given: any) => { if (given.right >= 0.9) right.add(turn.question); return answer(turn, given); },
+    skip: putOff,
     standing: () => towers.map((t) => ({ tower: t, right: groupsOf(t).filter((g) => (know.get(g) ?? 0) >= 1).length, of: TOWERS[t].n, level: levelNow(t) }))
   };
 }
@@ -230,10 +234,12 @@ const session: any = {
         return later({ do: 'ask', turn: { question: id, content: contentOf(id), seed: id + n, place: { way: 'tree', at: t }, influence: 1, groups: [] } });
       },
       answer: (turn: any, given: any) => { if (given.right < 0.9) missed.add(turn.question.replace('?', '#')); return answer(turn, given); },
+      skip: (turn: any) => { putOff(turn); missed.add(turn.question.replace('?', '#')); },
       unknown: () => { explain = true; },
       explained: () => { explain = false; missed = new Set(); look.explained = true; }
     };
   }),
+  skip: putOff, get putOff() { return off.size === 0 ? null : { count: off.size, sound: false, until: Date.now() + 3 * 3600000 }; }, askNow: () => { off.clear(); changed(); },
   sight: () => undefined, retry: () => later(undefined),
   practiceTurn: (tower: string, id: string) => later({ question: id, content: contentOf(id), seed: id + ':practice', place: { way: 'path', at: tower }, influence: 0, groups: [] }),
   get timeForTreeRepeat() { return Date.now() - look.offered >= 30 * 60000; },

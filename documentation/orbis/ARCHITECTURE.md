@@ -126,6 +126,9 @@ covers, bridges and slides. It cannot change or remove anything below; there is 
   Values, visited steps and the step one stands on follow from the way (`content/story.ts`, `again`), so a changed story goes on at the last place that still fits. On the device it stands at once; to the
   service it goes bundled and when one leaves. An answer given in a story is an ordinary answer with `place.story`; choices and guesses are none. `run/stories.ts` is what the screens ask.
   A program from before the stories drops `stories` from the document when it writes it; the next change on a device that still has it brings it back.
+- **"Ask me in three hours"** (`run/later.ts`, D121, D122): every question can be put off, and everything that needs hearing at once. This lies on the device alone (`orbis-later:…`, sealed like the learner's
+  document; for a visit in the tab), never at the service, and leaves no answer. One place decides: `Desk.turn` gives `null` for what is put off, as for a question that cannot be shown, so a tower, the arena, a repetition, practice and the tree
+  take another one. The number of a repetition leaves it out. Stories ask all the same. `ui/learn/PutOffNote.tsx` says what waits, until when, and asks it now after all.
 - **Which part of the world concerns one** ([FILTERS-DESIGN.md](FILTERS-DESIGN.md), D95 to D106). An author's filters are entries `orbis-filter`; the learner's
   choice lies in their document and beside the answers (`store/choice.ts`, list `scope`). `core/filters.ts` computes from the skeleton alone what is there,
   came along or waits; `run/sieve.ts` passes it to questions, repetition, tree and map; `core/parts.ts` judges wins over a part. `run/chosen.ts` tells any
@@ -180,6 +183,7 @@ sound of the earlier stories, `cogita/story/`), the author's reading view `ui/au
 `-store-check` (seals, all or nothing, with a service made up in memory), `-session-check` (a learner from opening to closing, several
 devices), `-open-check` (a visit, signing in during it, personal links, closed worlds, the keys of a class), `app-idb-update-check` (two tabs, in a real browser), `-nav-check`, `-size-check` (100,000 towers; alone, measures),
 `-story-check` (format, partial updates, ZIP there and back, a course of a knowledge base), `-story-learn-check` (answers, repetition, resuming, two devices), `-story-play-check` (the real pages in a headless browser: a ZIP imported, told with sound, left and resumed, exported and imported again),
+`-sound-check` (sounds there and back, missing ones, putting off in every way of asking, two devices), `-sound-play-check` (the same on the real pages; both browser checks stand on `scripts/orbis-page-kit.mjs`),
 `-filters-check` (random worlds and choices against a slow calculation of its own), `-filter-import-check`, `-choice-check` (four learners, two devices, an older
 app, a year of answers against the app from before the filters, a link and a visitor), `scripts/orbis-choice-look.mjs` (the real app),
 and `Api.Tests` for the service. Browser drives run only against LocalDB.

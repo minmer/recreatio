@@ -9,6 +9,7 @@ For an author or an AI that writes documents for an Orbis world. The field lists
 - **Tower:** one piece of knowledge, 5 to 10 minutes for somebody who meets it for the first time. It has slides, entrances, groups and questions, and may have bridges. Judge the whole tower: a filter (section 7) may show less of it.
 - **Group:** one thing somebody can do or know ("States the law of inertia"). Orbis measures groups, nothing smaller and nothing larger. A tower is conquered through its groups: 70 percent of them for "You can go on", 90 for "You know this tower", all for "You are a specialist".
 - **Slide:** explains one thought. Slides of the tower are for everybody. Slides of an entrance are only for whoever comes in there.
+- **Sound:** a slide and a question may each have one, `"audio": "media/echo.mp3"` (section 3).
 - **Entrance:** a way into the tower with its own prerequisites (`needs`). It is enough to know the towers of ONE entrance. Write a second entrance when people really come from two sides, and let its slides begin with what they know from there. `"needs": []` is open to everybody.
 - **Bridge:** a few voluntary slides that show how two towers belong together. It asks nothing.
 - **Story:** slides, dialogue, questions and choices that lead through several towers (section 8).
@@ -46,6 +47,23 @@ A connecting question covers or asks several groups at once. It saves many singl
 Forms that suit: **choice** (`one`, `many`), **ordering** (`order`), **matching** (`match`), and **calculating with intermediate steps** (`number`; let the steps be needed for the result, and name the results of typical wrong steps as mistakes).
 
 **A question that stands directly in very many towers** is asked only when every one of these towers lies in the region somebody is practising or is already conquered. In four or more towers that is hardly ever the case, so nobody sees it. A wrong answer is also shared among all its groups and says little about any of them. Keep a question directly in one or two towers and put the others into `covers`: covers never lock a question.
+
+### Questions with a sound
+
+Something is played and the answer depends on it: an interval, a pronunciation, a bird, a heartbeat. In the question, beside `ask`:
+
+```json
+{ "audio": { "package": "media/interval-1.mp3", "words": "a fifth, c to g" } }
+```
+
+- `package` is the path of the file in the ZIP (section 8); `"audio": "media/interval-1.mp3"` alone is enough. The same field gives a sound to a slide of a tower, an entrance or a bridge. It never begins by itself, and one can hear it as often as one likes.
+- The prompt says what to listen for, and not what is heard. `words` may give the answer away: in a question they are shown only after the answer, on a slide they can be opened at any time.
+- Give the file a neutral path: `media/interval-1.mp3`, not `media/fifth.mp3`.
+- **Not everybody can listen at every moment.** Whoever cannot puts all questions with sound off for three hours. So every group needs a question without sound too, unless hearing itself is what it is about.
+- `"needed": false`: the sound only reads the question aloud, and it can be answered without it. Then it is asked in silence as well.
+- Without its file a question that needs the sound is kept but not asked; `soundWaits` lists the paths that are missing.
+
+Every question can be skipped: it is asked again after three hours, on another device at once. Skipping is no answer. You need not write anything for it, and no option "I don't know" either.
 
 ## 4. One small complete world
 
@@ -166,7 +184,7 @@ A **story** stands beside the towers and tells something through several of them
 - One file for each step in `audio`, usually an MP3. The story then turns its pages by itself and waits at every question, every choice and every `rest`. A step without a sound waits for the learner.
 - The same words stand in `text`. Say in `sync` which are spoken when: `[{ "t": [0, 1.4], "text": "The rink is empty." }]`, in seconds of the file; then they are highlighted. A WebVTT file in the ZIP does the same: `"syncFile": "media/01.vtt"`.
 - `music` goes on over the following steps, quieter under a voice, until another step names other music or `null`. `piece` plays only a stretch of a longer file.
-- A story must also work in silence. Nothing may be only in the sound, and every picture gets an `alt`.
+- A story must also work in silence. Nothing may be only in the sound, and every picture gets an `alt`. The only exception is a question of a tower that is about hearing; it can be skipped, and the story goes on as after a right answer.
 
 **An example** over the two towers of the small world: two ways part at a choice, one leads back, and a condition brings in one more sentence for whoever waited.
 

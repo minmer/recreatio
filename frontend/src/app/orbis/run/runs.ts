@@ -76,6 +76,14 @@ export abstract class Asking implements Run {
     }
   }
 
+  /** Put off for three hours: no answer, and the run goes on with another one. `find` leaves it out, as it does what cannot be shown. */
+  skip(turn: Turn, sound = false): void {
+    if (turn !== this.turn) return;
+    this.desk.later.put(turn.question, sound);
+    this.turn = null;
+    this.coming = null;
+  }
+
   /** The same turn told twice (a double click) counts once. */
   answer(turn: Turn, given: Given): Promise<Outcome> {
     if (this.giving?.turn === turn) return this.giving.outcome;
@@ -135,7 +143,12 @@ export class TowerRun extends Asking {
     const gone = this.order.filter((o) => o.ask === ask).flatMap((o) => o.groups);
     this.order = this.order.filter((o) => o.ask !== ask);
     /* Its groups by another question, if there is one. */
-    for (const g of gone) { const other = another(g, this.asks, this.times, this.desk.random) as Asked | null; if (other !== null && !this.order.some((o) => o.ask === other)) this.order.push({ ask: other, groups: [g] }); }
+    for (const g of gone) {
+      const other = another(g, this.asks, this.times, this.desk.random) as Asked | null, there = this.order.findIndex((o) => o.ask === other);
+      if (other === null) continue;
+      /* One that comes anyway stands for this group too: if it falls away as well, the group gets the next one. */
+      if (there < 0) this.order.push({ ask: other, groups: [g] }); else this.order[there] = { ask: other, groups: [...new Set([...this.order[there]!.groups, g])] };
+    }
   }
   protected back(asks: readonly Asked[]): void {
     this.asks.push(...asks);

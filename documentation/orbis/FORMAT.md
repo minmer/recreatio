@@ -68,6 +68,19 @@ refused by name (`height`, `position`, `reach`).
 - The check says, once per filter with a list: needed towers that are on only in part, what comes along, what waits for a higher class, groups without a question that can be asked, questions that need or test something that is not there, groups without a slide; as information: towers and minutes by region, slides everybody sees, what joined by itself, and what is in no filter.
 - A learner's own filters are the same document, without a class (`import/ownFilter.ts`); they go into the choice, not into the world.
 
+**Sounds of slides and questions** (D120):
+
+```jsonc
+"slides":    [ { "name": "hall", "text": "…", "audio": "media/clap.mp3" } ],
+"questions": [ { "name": "near", "groups": ["hears"], "audio": { "package": "media/near.mp3", "words": "two claps, close together", "needed": true }, "ask": { … } } ]
+```
+
+- `audio` is a path in the ZIP, or an object with it. Slides of a tower, an entrance and a bridge take it, told ones too; of a question it stands beside `ask`. At most 50 MB, only sounds. `null` takes it away; a field of it that is not named stays.
+- `words`: what is heard, as text, also in several languages. On a slide it can be opened, in a question it stands there only after the answer.
+- `needed` (questions only): left out or `true`, the answer needs the sound; `false`, it only accompanies the question.
+- Without the file the path is kept and waits: one warning `soundWaits` for each document with all paths. A question that needs its sound is not asked until then. The next ZIP with the file at this path completes it, if the document names the sound again. Warning `onlyByEar`: every own question of a group needs hearing.
+- Stored in the pack as `{ package, mime, file, hash, bytes, words }`, in a question `aloud: true` for `needed: false`. The export as a ZIP brings the files along.
+
 **Told slides** (a picture that stays, and sentences that say what happens in it; D108):
 
 ```jsonc

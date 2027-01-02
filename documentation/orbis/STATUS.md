@@ -41,6 +41,12 @@ Before deploying: the service and the website together. As soon as a world has a
 
 Not built: editing single steps on the screen (a story is changed by import, like a tower), stories in a lesson with a teacher, laboratories inside a story.
 
+## Sounds of slides and questions, and skipping (2027-01-02, not deployed yet)
+
+Built: `audio` on slides and questions in the towers, with import, export, ZIP, warnings and the author's view; "Skip, ask in 3 hours" at every question, and "I can't listen now" at those with a sound. Decisions D120 to D122. No migration.
+
+Before deploying: the service and the website together, like the stories. A website still open from before drops sounds of towers it saves.
+
 ## Where things stand
 
 All nine stages of the order are done; the summary for the owner is [REPORT.md](REPORT.md) (German). Design: [ARCHITECTURE.md](ARCHITECTURE.md), reasons: [DECISIONS.md](DECISIONS.md), review log: [REVIEW-LOG.md](REVIEW-LOG.md), what had to keep working: [INVENTORY.md](INVENTORY.md).

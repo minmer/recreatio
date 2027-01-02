@@ -11,6 +11,7 @@ import type { TowerId } from '../../core/types';
 import type { Run, SavedGoal, Session } from '../../run/session';
 import { Screen, Trouble, useArrive, useLoad, useNames, useRevision, Wait, type Go } from '../learn/common';
 import { MAP, TREE } from '../learn/paths';
+import { PutOffNote } from '../learn/PutOffNote';
 import { RunEnd } from '../learn/RunEnd';
 import { Running } from '../learn/Running';
 import { GoalPick } from './GoalPick';
@@ -145,6 +146,7 @@ function Passed({ session, tree, tower, visit, toTree }: { readonly session: Ses
     <section className="orl-end" data-ort-passed={tower}>
       <h2 ref={heading} tabIndex={-1} className="wk-h2">{t('orbisTree.passed.title', { tower: names.tower(tower) })}</h2>
       <p className="orl-lede">{next === null ? over : t('orbisTree.passed.says')}</p>
+      <PutOffNote session={session} onAsk={toTree} />
       <div className="orl-actions">
         {next !== null && <button type="button" className="wk-btn orl-main" data-orl-main="next" onClick={() => visit(next)}>{t('orbisTree.next', { tower: names.tower(next) })}</button>}
         <button type="button" className={next === null ? 'wk-btn orl-main' : 'wk-btn wk-btn-line'} onClick={toTree} data-ort-totree="">{t('orbisTree.passed.tree')}</button>

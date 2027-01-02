@@ -16,6 +16,7 @@ import type { Spacing } from '../../cogita/knowness';
 import type { Stack } from '../store/openStack';
 import type { TownPlaces } from '../store/town';
 import type { Brought } from './brought';
+import type { PutOff } from './later';
 import type { Stories } from './stories';
 import type { Chosen } from './chosen';
 import type { Needs } from './ways';
@@ -94,6 +95,8 @@ export interface Run {
   readonly asked: number;
   next(): Promise<Turn | null>;
   answer(turn: Turn, given: Given): Promise<Outcome>;
+  /** "Ask me in three hours", on this device (`later.ts`): no answer. `sound`: everything that needs hearing. */
+  skip(turn: Turn, sound?: boolean): void;
   /** Per tower concerned: how the round stands. For the end of a run and the picture of the arena. */
   standing(): readonly { readonly tower: TowerId; readonly right: number; readonly of: number; readonly level: Level }[];
 }
@@ -107,6 +110,8 @@ export interface TreeVisit {
   readonly tower: TowerId;
   step(): Promise<TreeAction>;
   answer(turn: Turn, given: Given): Promise<Outcome>;
+  /** As in a `Run`. */
+  skip(turn: Turn, sound?: boolean): void;
   /** "I don't know this yet": straight to the explanation. */
   unknown(): void;
   explained(): void;
@@ -159,6 +164,13 @@ export interface Session {
   /** An answer on the learning path of a tower. */
   practise(tower: TowerId, turn: Turn, given: Given): Promise<Outcome>;
 
+  /** A question asked outside a run or the tree (practice, a story) is put off (`Run.skip`). */
+  skip(turn: Turn, sound?: boolean): void;
+  /** What is put off on this device now; `null`: nothing. */
+  readonly putOff: PutOff | null;
+  /** Ask all of it again now. */
+  askNow(): void;
+
   startTower(id: TowerId): Promise<Run>;
   startArena(region: RegionId): Promise<Run>;
   /** Only groups asked before. `null`: the whole world. */
@@ -187,7 +199,7 @@ export interface Session {
   place(): string | null;
   keepPlace(place: string): void;
 
-  /** A picture of a slide. */
+  /** A picture or a sound of a slide or a question, as an address this tab can show or play. */
   picture(file: string, mime: string): Promise<string>;
   /** Tells about new values, trouble, sent answers. `revision` counts up with every change. */
   readonly revision: number;

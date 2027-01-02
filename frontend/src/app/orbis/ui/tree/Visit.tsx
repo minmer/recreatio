@@ -71,7 +71,7 @@ export function Visit({ session, tower, onPassed }: { readonly session: Session;
     <div className="orl-run" data-ort-ask={tower}>
       {left && <p className="orl-note">{t('orbisTree.visit.second')}</p>}
       <Gains session={session} outcome={outcome} />
-      <QuestionStage explainRight key={step.number} session={session} turn={action.turn} number={step.number} onAnswer={answer} onNext={on}
+      <QuestionStage explainRight key={step.number} session={session} turn={action.turn} number={step.number} onAnswer={answer} onNext={on} onSkip={(sound) => { v.skip(action.turn, sound); on(); }}
         onUnknown={() => { v.unknown(); on(); }} unknownLabel={t('orbisTree.visit.unknown')} />
       <Waiting session={session} />
     </div>

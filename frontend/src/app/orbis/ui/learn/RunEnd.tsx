@@ -5,6 +5,7 @@ import { LevelMark } from '../../../ui/LevelMark';
 import type { Outcome, Run, Session } from '../../run/session';
 import { levelWord } from '../map/Panel';
 import { useArrive, useDate, useLoad, useNames, type Go } from './common';
+import { PutOffNote } from './PutOffNote';
 import { MAP, repeatPath, towerPath, TREE } from './paths';
 
 export function RunEnd({ session, run, won, go, again, tower }: {
@@ -57,6 +58,7 @@ export function RunEnd({ session, run, won, go, again, tower }: {
           );
         })}
       </ul>
+      <PutOffNote session={session} />
       <div className="orl-actions">
         {more > 0 ? (
           <>

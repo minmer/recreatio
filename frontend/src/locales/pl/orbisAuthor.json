@@ -117,6 +117,8 @@
       "other": "{count} pytań"
     },
     "right": "Dobrze: {answer}",
+    "byEar": "Odpowiedź wymaga dźwięku.",
+    "aloud": "Dźwięk tylko towarzyszy pytaniu; można odpowiedzieć bez niego.",
     "tests": "Sprawdza: {list}",
     "mistakes": {
       "one": "{count} znany błąd",

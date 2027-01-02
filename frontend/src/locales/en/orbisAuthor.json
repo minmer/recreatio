@@ -107,6 +107,8 @@
       "other": "{count} questions"
     },
     "right": "Right: {answer}",
+    "byEar": "The answer needs the sound.",
+    "aloud": "The sound only accompanies the question; it can be answered without it.",
     "tests": "Tests: {list}",
     "mistakes": {
       "one": "{count} known mistake",

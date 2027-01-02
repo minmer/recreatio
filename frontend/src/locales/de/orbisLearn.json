@@ -39,6 +39,14 @@
     "statementFalse": "Die Aussage ist falsch.",
     "notSaved": "Die Antwort ist noch nicht gespeichert."
   },
+  "later": {
+    "one": "Überspringen, in 3 Stunden fragen",
+    "sound": "Ich kann gerade nicht hören: alles mit Ton 3 Stunden überspringen",
+    "waiting": { "one": "{count} Frage ist auf diesem Gerät übersprungen.", "other": "{count} Fragen sind auf diesem Gerät übersprungen." },
+    "silent": "Fragen mit Ton werden hier nicht gestellt.",
+    "until": "Bis {time}.",
+    "now": "Jetzt fragen"
+  },
   "gains": {
     "won": "{tower}: {level}",
     "secure": { "one": "{count} weiteres Thema sitzt sicher", "other": "{count} weitere Themen sitzen sicher" },

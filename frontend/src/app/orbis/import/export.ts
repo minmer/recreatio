@@ -3,7 +3,7 @@
  * unambiguous; in the place where something is defined, `handle:name` says that it belongs to a base and is only added to.
  */
 
-import type { Slide, StoryEntry, StoryStep, StoryThings, StoryWhen, TowerContent } from '../content/content';
+import type { Slide, Sound, StoryEntry, StoryStep, StoryThings, StoryWhen, TowerContent } from '../content/content';
 import type { RegionId, TowerId } from '../core/types';
 import { filterJson } from './filters';
 import { FORMAT_OF, ORBIS_PART, ORBIS_VERSION, type DocKind } from './formats';

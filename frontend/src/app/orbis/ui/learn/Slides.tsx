@@ -7,11 +7,12 @@ import { ReferenceCard } from '../../../refs/ReferenceCard';
 import type { OpenedReference } from '../../../refs/openReference';
 import { useSlideLookups } from '../../../refs/slideLookup';
 import type { LayerSlide, Session } from '../../run/session';
+import { SoundBox } from '../SoundBox';
 import { SlideFace } from '../SlideFace';
 import { useArrive } from './common';
 
 /** What keeps its own arrows and drags. */
-const OWN = 'input, textarea, select, button, a, [role="slider"], canvas, svg, table, pre';
+const OWN = 'audio, input, textarea, select, button, a, [role="slider"], canvas, svg, table, pre';
 
 export function Slides({ session, slides, identity, heading, doneLabel, onDone, onSeenAll }: {
   readonly session: Session; readonly slides: readonly LayerSlide[]; readonly identity: string; readonly heading: string;
@@ -38,7 +39,7 @@ export function Slides({ session, slides, identity, heading, doneLabel, onDone, 
   const forward = () => { if (at < last) to(at + 1); else { onSeenAll?.(); onDone(); } };
 
   const key = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).closest('input, textarea, select, [role="slider"]') !== null) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).closest('audio, input, textarea, select, [role="slider"]') !== null) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); to(at + 1); }
     if (e.key === 'ArrowLeft') { e.preventDefault(); to(at - 1); }
   };
@@ -61,6 +62,7 @@ export function Slides({ session, slides, identity, heading, doneLabel, onDone, 
         <progress value={at + 1} max={slides.length} aria-hidden="true" />
       </div>
       <div key={`${slide.layer}:${slide.n}`} className={`orl-slide${at === 0 ? '' : ' mo-fade'}`}>
+        {slide.audio !== undefined && <SoundBox sound={slide.audio} url={(file, mime) => session.picture(file, mime)} language={t.lang} fallback={session.world.language} words="offered" />}
         <SlideFace slide={slide} language={t.lang} fallback={session.world.language} identity={`${identity}:${slide.layer}:${slide.n}`} lookup={lookup(slide.layer)}
           pictureUrl={(file, mime) => session.picture(file, mime)} />
       </div>

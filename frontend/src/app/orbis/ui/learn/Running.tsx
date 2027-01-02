@@ -80,7 +80,7 @@ export function Running({ session, run, onDone }: { readonly session: Session; r
         <p className="orl-left" data-orl-left="">{t('orbisLearn.run.left', { count: Math.max(1, left) })}</p>
       )}
       <Gains session={session} outcome={outcome} />
-      <QuestionStage explainRight={run.kind === 'tower'} key={turn.number} session={session} turn={turn.turn} number={turn.number} onAnswer={answer} onNext={next}
+      <QuestionStage explainRight={run.kind === 'tower'} key={turn.number} session={session} turn={turn.turn} number={turn.number} onAnswer={answer} onNext={next} onSkip={(sound) => { run.skip(turn.turn, sound); next(); }}
         straightMs={arena ? STRAIGHT_MS + 500 : STRAIGHT_MS} />
       <Waiting session={session} />
     </div>

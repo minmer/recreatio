@@ -39,6 +39,14 @@
     "statementFalse": "To zdanie jest fałszywe.",
     "notSaved": "Odpowiedź nie jest jeszcze zapisana."
   },
+  "later": {
+    "one": "Pomiń, zapytaj za 3 godziny",
+    "sound": "Nie mogę teraz słuchać: pomiń wszystko z dźwiękiem na 3 godziny",
+    "waiting": { "one": "{count} pytanie jest pominięte na tym urządzeniu.", "few": "{count} pytania są pominięte na tym urządzeniu.", "many": "{count} pytań jest pominiętych na tym urządzeniu.", "other": "{count} pytania jest pominięte na tym urządzeniu." },
+    "silent": "Pytania z dźwiękiem nie są tu zadawane.",
+    "until": "Do {time}.",
+    "now": "Zapytaj teraz"
+  },
   "gains": {
     "won": "{tower}: {level}",
     "secure": { "one": "{count} zagadnienie więcej jest pewne", "few": "{count} zagadnienia więcej są pewne", "many": "{count} zagadnień więcej jest pewnych", "other": "{count} zagadnienia więcej jest pewne" },

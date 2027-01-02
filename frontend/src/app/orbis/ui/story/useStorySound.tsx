@@ -45,6 +45,8 @@ export interface StoryHearing {
   /** A step that is only a film: it plays and goes on like a voice. */
   readonly plays: boolean;
   readonly filmOver: () => void;
+  /** Something else is heard now (the sound of a question): the story waits. */
+  readonly hush: (on: boolean) => void;
 }
 
 export function useStorySound({ open, walk, visit, resume, title, onNext, onSecond }: {
@@ -67,9 +69,9 @@ export function useStorySound({ open, walk, visit, resume, title, onNext, onSeco
   const [speed, setSpeed] = useState(() => clampSpeed(Number(stored(RATE_KEY) ?? '1') || 1));
   const [playing, setPlaying] = useState(false);
   const [problem, setProblem] = useState<'blocked' | 'unreadable' | null>(null);
-  /** A map lies over the story: everything waits. */
-  const [covered, setCovered] = useState(false);
-  useEffect(() => onPlaceOpen(() => { setCovered(true); return () => setCovered(false); }), []);
+  /** A map lies over the story, or the sound of a question plays: everything waits. */
+  const [mapped, setMapped] = useState(false), [hushed, setHushed] = useState(false), covered = mapped || hushed;
+  useEffect(() => onPlaceOpen(() => { setMapped(true); return () => setMapped(false); }), []);
   const clock = useRef<StageClock>(createStageClock()).current;
 
   const audio = useRef<StorySound | null>(null), broken = useRef(false);
@@ -191,6 +193,7 @@ export function useStorySound({ open, walk, visit, resume, title, onNext, onSeco
   const word = t(playing ? 'cogitaStory.bar.pause' : 'cogitaStory.bar.play'), sync = syncOf(step);
   const length = clip === null ? null : clipLength({ media: '', from: clip.from, to: clip.to }, clip.medium.duration ?? null);
   return {
+    hush: setHushed,
     plays: filmOnly && !held && !covered,
     filmOver: () => { if (goesOn()) turnAfter(visit, Math.round(pause * 1000)); },
     bar: !voices ? null : (

@@ -27,6 +27,13 @@
     "varies": "With parameters the answer changes, so no fixed wrong answer can be named.",
     "formHasNone": "This question form cannot tell one mistake from another."
   },
+  "sound": {
+    "label": "Sound",
+    "opening": "Opening the sound…",
+    "failed": "The sound could not be opened.",
+    "words": "What is heard, as text",
+    "missing": "The sound “{name}” is still missing. Import it in a ZIP with the document."
+  },
   "slide": {
     "pictureOpening": "Opening the picture…",
     "pictureFailed": "The picture could not be opened.",

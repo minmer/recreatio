@@ -107,6 +107,8 @@
       "other": "{count} Fragen"
     },
     "right": "Richtig: {answer}",
+    "byEar": "Die Antwort braucht den Ton.",
+    "aloud": "Der Ton begleitet die Frage nur; sie lässt sich auch ohne ihn beantworten.",
     "tests": "Prüft: {list}",
     "mistakes": {
       "one": "{count} bekannter Fehler",

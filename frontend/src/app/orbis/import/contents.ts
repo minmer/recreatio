@@ -3,18 +3,18 @@
  * has its number by now (`apply.ts`), so references are looked up here, each missing one at its place.
  */
 
-import type { BridgeContent, EntranceContent, PictureContent, QuestionContent, Saying, Slide, TowerContent, Words } from '../content/content';
+import { needsEar, type BridgeContent, type EntranceContent, type PictureContent, type QuestionContent, type Saying, type Slide, type Sound, type TowerContent, type Words } from '../content/content';
 import { textOf } from '../content/says';
-import { towerOf } from '../core/ids';
+import { groupId, towerOf } from '../core/ids';
 import type { RegionId, TowerId } from '../core/types';
 import { mergeRegion, partsOf } from '../world/stack';
 import type { WorldTowerContent } from '../world/world';
 import type { Apply } from './apply';
 import { arrange, pair } from './arrange';
-import { kindAt, mimeAt } from './media';
+import { kindAt, MEDIUM_MAX, mimeAt, pathOf } from './media';
 import { GONE } from './names';
 import { Questions } from './question';
-import type { DocSlide, DocTower, InTower } from './shape';
+import type { DocSlide, DocSound, DocTower, InTower } from './shape';
 import { hiddenFrom } from './state';
 import { checkTold, readPicture } from './told';
 
@@ -29,6 +29,7 @@ export class Contents {
 
   async run(): Promise<void> {
     for (const [id, { doc, d }] of this.a.towers) await this.tower(id, doc, d);
+    this.sayWaiting();
     if (this.a.unseen !== null) await this.finishMadeUp();
   }
 

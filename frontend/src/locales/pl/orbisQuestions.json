@@ -27,6 +27,13 @@
     "varies": "Przy parametrach odpowiedź się zmienia, więc nie da się podać stałej błędnej odpowiedzi.",
     "formHasNone": "Ten rodzaj pytania nie odróżnia jednego błędu od drugiego."
   },
+  "sound": {
+    "label": "Dźwięk",
+    "opening": "Otwieranie dźwięku…",
+    "failed": "Nie udało się otworzyć dźwięku.",
+    "words": "Co słychać, jako tekst",
+    "missing": "Brakuje jeszcze dźwięku „{name}”. Zaimportuj go w ZIP razem z dokumentem."
+  },
   "slide": {
     "pictureOpening": "Otwieranie obrazu…",
     "pictureFailed": "Nie udało się otworzyć obrazu.",

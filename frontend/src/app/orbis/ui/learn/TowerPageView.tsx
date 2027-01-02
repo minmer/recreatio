@@ -218,7 +218,7 @@ function Practice({ session, tower, id, number, all, next, skip }: {
       <p className="orl-note">{t('orbisLearn.practice.says')}</p>
       <Gains session={session} outcome={outcome} />
       {turn.failed ? <Trouble session={session} retry={turn.retry} /> : turn.value === undefined || turn.value === null ? <Wait shape="question" /> : (
-        <QuestionStage explainRight session={session} turn={turn.value} number={number} onAnswer={answer} onNext={next} />
+        <QuestionStage explainRight session={session} turn={turn.value} number={number} onAnswer={answer} onNext={next} onSkip={(sound) => { session.skip(turn.value!, sound); next(); }} />
       )}
       <div className="orl-skip"><button type="button" className="wk-link-btn" onClick={skip} data-orl-skip="">{t('orbisLearn.practice.skip')}</button></div>
     </div>
